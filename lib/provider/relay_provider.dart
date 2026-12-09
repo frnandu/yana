@@ -1,15 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:ndk/config/bootstrap_relays.dart';
+import 'package:ndk_core/config/bootstrap_relays.dart';
 import 'package:ndk/domain_layer/entities/nip_51_list.dart';
-import 'package:ndk/domain_layer/entities/read_write.dart';
-import 'package:ndk/domain_layer/entities/read_write_marker.dart';
-import 'package:ndk/domain_layer/entities/relay_set.dart';
+import 'package:ndk_core/domain_layer/entities/read_write.dart';
+import 'package:ndk_core/domain_layer/entities/read_write_marker.dart';
+import 'package:ndk_core/domain_layer/entities/relay_set.dart';
 import 'package:ndk/domain_layer/entities/user_relay_list.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:ndk/shared/helpers/relay_helper.dart';
+import 'package:ndk_core/shared/helpers/relay_helper.dart';
 
 import '../main.dart';
 

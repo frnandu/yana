@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:ndk_core/data_layer/models/nip_01_event_model.dart';
 import 'package:ndk/entities.dart';
 import 'package:ndk/shared/nips/nip25/reactions.dart';
 import 'package:flutter/material.dart';
@@ -223,7 +224,7 @@ class _EventMainComponent extends State<EventMainComponent> {
         widget.event.content.contains("\"pubkey\"")) {
       try {
         var jsonMap = jsonDecode(widget.event.content);
-        repostEvent = Nip01Event.fromJson(jsonMap);
+        repostEvent = Nip01EventModel.fromJson(jsonMap);
 
         // set source to repost event
         if (repostEvent.id == eventRelation.rootId &&

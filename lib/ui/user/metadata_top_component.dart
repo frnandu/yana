@@ -3,7 +3,7 @@ import 'package:easy_image_viewer/easy_image_viewer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:yana/ui/symbols.dart';
 import 'package:ndk/entities.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';

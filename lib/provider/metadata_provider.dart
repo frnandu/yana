@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:ndk/config/bootstrap_relays.dart';
+import 'package:ndk_core/config/bootstrap_relays.dart';
 import 'package:ndk/entities.dart';
 
 import '../main.dart';

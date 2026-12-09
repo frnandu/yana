@@ -2,7 +2,7 @@
 // WHICH OCCURS BECAUSE OF PLATFORM DEPENDENT IMPORTS...
 
 export 'js_helper_mobile.dart' // By default
-if (dart.library.js) 'js_helper_web.dart'
+if (dart.library.js_interop) 'js_helper_web.dart'
 if (dart.library.io) 'js_helper_mobile.dart';
 
 /// The compiler will then say something like this:

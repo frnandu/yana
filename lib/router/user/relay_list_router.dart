@@ -1,7 +1,7 @@
 import 'package:ndk/domain_layer/entities/nip_51_list.dart';
-import 'package:ndk/domain_layer/entities/relay.dart';
-import 'package:ndk/shared/helpers/relay_helper.dart';
-import 'package:ndk/shared/nips/nip01/helpers.dart';
+import 'package:ndk_core/domain_layer/entities/relay.dart';
+import 'package:ndk_core/shared/helpers/relay_helper.dart';
+import 'package:ndk_core/shared/nips/nip01/helpers.dart';
 import 'package:ndk/shared/nips/nip50/nip50.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
@@ -112,7 +112,7 @@ class _RelayListRouter extends State<RelayListRouter>
         child: RefreshIndicator(
           onRefresh: () async {
             Nip51List? refreshedList = await ndk.lists.getSingleNip51List(
-                relayList!.kind, loggedUserSigner!,
+                relayList!.kind,
                 forceRefresh: true);
             refreshedList ??= Nip51List(
                 pubKey: relayList!.pubKey,
@@ -212,9 +212,8 @@ class _RelayListRouter extends State<RelayListRouter>
     List<String> result = await relayProvider.findRelays(controller.text,
         nip: relayList!.kind == Nip51List.kSearchRelays ? Nip50.kNip : null);
     result.forEach((url) {
-      if (ndk.relays.getRelayConnectivity(url) == null ||
-          ndk.relays.getRelayConnectivity(url)!.relayInfo == null) {
-        ndk.relays.getRelayInfo(url).then((value) {
+      if (relayInfoCache.get(url) == null) {
+        relayInfoCache.fetch(url).then((value) {
           if (!disposed) {
             setState(() {});
           }
@@ -376,19 +375,18 @@ class RelayListElementComponent extends StatelessWidget {
             Expanded(
                 child: GestureDetector(
               onTap: () async {
-                if (ndk.relays.getRelayConnectivity(url) == null ||
-                    ndk.relays.getRelayConnectivity(url)!.relayInfo == null) {
+                if (relayInfoCache.get(url) == null) {
                   EasyLoading.show(status: "Loading relay info...");
-                  ndk.relays.getRelayInfo(url).then((info) {
+                  relayInfoCache.fetch(url).then((info) {
                     EasyLoading.dismiss();
                     if (info != null) {
                       context.go(RouterPath.RELAY_INFO,
-                          extra: ndk.relays.getRelayConnectivity(url));
+                          extra: url);
                     }
                   });
                 } else {
                   context.go(RouterPath.RELAY_INFO,
-                      extra: ndk.relays.getRelayConnectivity(url));
+                      extra: url);
                 }
               },
               child: Column(

@@ -1,14 +1,15 @@
+import 'package:yana/provider/relay_info_cache.dart';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:ndk/domain_layer/entities/nip_51_list.dart';
-import 'package:ndk/domain_layer/entities/pubkey_mapping.dart';
+import 'package:ndk_core/domain_layer/entities/pubkey_mapping.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
-import 'package:ndk/domain_layer/entities/relay.dart';
-import 'package:ndk/domain_layer/entities/relay_connectivity.dart';
-import 'package:ndk/shared/helpers/relay_helper.dart';
+import 'package:ndk_core/domain_layer/entities/relay.dart';
+import 'package:ndk_core/domain_layer/entities/relay_connectivity.dart';
+import 'package:ndk_core/shared/helpers/relay_helper.dart';
 import 'package:provider/provider.dart';
 import 'package:yana/main.dart';
 import 'package:yana/provider/relay_provider.dart';
@@ -341,17 +342,16 @@ class RelayMetadataComponent extends StatelessWidget {
         ndk.relays.getRelayConnectivity(relayMetadata!.url!);
     Widget imageWidget;
 
-    String? iconUrl;
+    String iconUrl;
 
     if (relayMetadata!.url!.startsWith("wss://relay.damus.io")) {
       iconUrl = "https://damus.io/img/logo.png";
     } else if (relayMetadata!.url!.startsWith("wss://relay.snort.social")) {
       iconUrl = "https://snort.social/favicon.ico";
     } else {
-      iconUrl = relay != null &&
-              relay.relayInfo != null &&
-              StringUtil.isNotBlank(relay.relayInfo!.icon)
-          ? relay.relayInfo!.icon
+      var relayInfo = context.watch<RelayInfoCache>().get(relayMetadata!.url!);
+      iconUrl = StringUtil.isNotBlank(relayInfo?.icon)
+          ? relayInfo!.icon!
           : StringUtil.robohash(HashUtil.md5(relayMetadata!.url!));
     }
 
@@ -400,8 +400,9 @@ class RelayMetadataComponent extends StatelessWidget {
             leftBtn,
             GestureDetector(
               onTap: () {
-                if (relay != null && relay.relayInfo != null) {
-                  context.push(RouterPath.RELAY_INFO, extra: relay);
+                {
+                  context.push(RouterPath.RELAY_INFO,
+                      extra: relayMetadata!.url!);
                 }
               },
               child: Container(
@@ -421,8 +422,9 @@ class RelayMetadataComponent extends StatelessWidget {
                       margin: const EdgeInsets.only(bottom: 2),
                       child: GestureDetector(
                         onTap: () {
-                          if (relay != null && relay.relayInfo != null) {
-                            context.push(RouterPath.RELAY_INFO, extra: relay);
+                          {
+                            context.push(RouterPath.RELAY_INFO,
+                                extra: relayMetadata!.url!);
                           }
                         },
                         child: Text(

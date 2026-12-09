@@ -9,7 +9,7 @@ import 'package:yana/provider/filter_provider.dart';
 import '../../main.dart';
 import '../../models/event_mem_box.dart';
 import '../../nostr/event_kind.dart' as kind;
-import '../../nostr/nip19/nip19.dart';
+import '../../nostr/nip19/nip19.dart' hide Nip19;
 import '../../provider/metadata_provider.dart';
 import '../../provider/setting_provider.dart';
 import '../../ui/appbar4stack.dart';

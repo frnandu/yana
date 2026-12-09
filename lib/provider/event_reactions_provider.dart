@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:ndk/ndk.dart';
-import 'package:ndk/shared/logger/logger.dart';
+import 'package:ndk_core/shared/logger/logger.dart';
 
 import '../main.dart';
 import '../models/event_reactions.dart';
@@ -149,7 +149,7 @@ class EventReactionsProvider extends ChangeNotifier
     response.stream.timeout(const Duration(seconds: 10)).listen((event) {
       _handleSingleEvent2(event);
     }).onError((error) {
-      Logger.log.f("!!!!!!!!!!!!!!!!!!! $error");
+      Logger.log.f(() => "!!!!!!!!!!!!!!!!!!! $error");
     });
     // TODO should use other relays inbox for pubKey....
   }

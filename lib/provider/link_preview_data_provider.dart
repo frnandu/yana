@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_chat_types/flutter_chat_types.dart';
+import 'package:flutter_chat_core/flutter_chat_core.dart' show LinkPreviewData;
 import 'package:yana/utils/string_util.dart';
 
 class LinkPreviewDataProvider extends ChangeNotifier {
   static const CACHE_LENGTH = 100;
 
-  Map<String, PreviewData> _data = {};
+  Map<String, LinkPreviewData> _data = {};
 
   int _index = 0;
 
   List<String?> _cacheKey = List.filled(CACHE_LENGTH, null);
 
-  void set(String link, PreviewData? data) {
+  void set(String link, LinkPreviewData? data) {
     if (data != null) {
       // remove cache
       var cachedLink = _cacheKey[_index];
@@ -31,7 +31,7 @@ class LinkPreviewDataProvider extends ChangeNotifier {
     }
   }
 
-  PreviewData? getPreviewData(String link) {
+  LinkPreviewData? getPreviewData(String link) {
     return _data[link];
   }
 

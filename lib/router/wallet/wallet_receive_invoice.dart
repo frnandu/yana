@@ -11,7 +11,7 @@ import 'package:lottie/lottie.dart';
 import 'package:ndk/domain_layer/entities/metadata.dart';
 import 'package:ndk/domain_layer/usecases/nwc/nwc_notification.dart';
 import 'package:ndk/domain_layer/usecases/nwc/responses/make_invoice_response.dart';
-import 'package:pretty_qr_code/pretty_qr_code.dart';
+import 'package:yana/ui/qr_view.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:yana/main.dart';
@@ -153,18 +153,14 @@ class _WalletReceiveRouter extends State<WalletReceiveInvoiceRouter> {
                 decoration: const BoxDecoration(
                   color: Colors.white,
                 ),
-                child: PrettyQrView.data(
-                    data: payingInvoice!,
-                    decoration: PrettyQrDecoration(
-                      shape: const PrettyQrSmoothSymbol(roundFactor: 1),
-                      image: PrettyQrDecorationImage(
-                        image: metadata != null &&
-                                StringUtil.isNotBlank(metadata!.picture)
-                            ? CachedNetworkImageProvider(metadata!.picture!)
-                            : const AssetImage(
-                                    'assets/imgs/logo/logo-new.png'),
-                      ),
-                    )))
+                child: QrView(
+                  data: payingInvoice!,
+                  roundFactor: 1,
+                  image: metadata != null &&
+                          StringUtil.isNotBlank(metadata!.picture)
+                      ? CachedNetworkImageProvider(metadata!.picture!)
+                      : const AssetImage('assets/imgs/logo/logo-new.png'),
+                ))
             // LightningQrcodeDialog(invoice: payingInvoice!)
             );
         String? link;

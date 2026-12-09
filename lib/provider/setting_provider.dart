@@ -18,8 +18,12 @@ IOSOptions _getIOSOptions() => const IOSOptions(
     accountName: "yana_flutter",
     accessibility: KeychainAccessibility.first_unlock);
 
+// Keys used to live in EncryptedSharedPreferences (flutter_secure_storage <10).
+// v10 migrates that data to its own ciphers on first access; keep a backup while
+// migrating and never wipe storage on a read error, since it holds users' keys.
 AndroidOptions _getAndroidOptions() => const AndroidOptions(
-      encryptedSharedPreferences: true,
+      migrateWithBackup: true,
+      resetOnError: false,
     );
 
 class SettingProvider extends ChangeNotifier {
@@ -40,9 +44,17 @@ class SettingProvider extends ChangeNotifier {
 
   Map<String, bool> _keyIsExternalSignerMap = {};
 
+  /// NIP-55 signer app package per key index, captured at login.
+  Map<String, String> _keyExternalSignerPackageMap = {};
+
   final String KEYS_MAP = "private_keys_map";
   final String IS_PRIVATE_MAP = "keys_is_private_map";
   final String IS_EXTERNAL_SIGNER_MAP = "keys_is_external_map";
+  final String EXTERNAL_SIGNER_PACKAGE_MAP = "keys_external_signer_package_map";
+
+  /// Accounts logged in before the signer package was stored all used Amber.
+  static const String LEGACY_EXTERNAL_SIGNER_PACKAGE =
+      "com.greenart7c3.nostrsigner";
   final String NWC_URI = "nwc_uri";
   final String NWC_SECRET = "nwc_secret";
 
@@ -65,11 +77,20 @@ class SettingProvider extends ChangeNotifier {
         _settingData = setting;
         _keyMap.clear();
 
-        String? keyMapJson = await secureStorage.read(key: KEYS_MAP);
-        String? keyIsPrivateMapJson =
-            await secureStorage.read(key: IS_PRIVATE_MAP);
-        String? keyIsExternalSignerMapJson =
-            await secureStorage.read(key: IS_EXTERNAL_SIGNER_MAP);
+        String? keyMapJson;
+        String? keyIsPrivateMapJson;
+        String? keyIsExternalSignerMapJson;
+        String? keyExternalSignerPackageMapJson;
+        try {
+          keyMapJson = await secureStorage.read(key: KEYS_MAP);
+          keyIsPrivateMapJson = await secureStorage.read(key: IS_PRIVATE_MAP);
+          keyIsExternalSignerMapJson =
+              await secureStorage.read(key: IS_EXTERNAL_SIGNER_MAP);
+          keyExternalSignerPackageMapJson =
+              await secureStorage.read(key: EXTERNAL_SIGNER_PACKAGE_MAP);
+        } catch (e) {
+          log("secureStorage read error: $e");
+        }
         if (StringUtil.isNotBlank(keyMapJson)) {
           try {
             var jsonKeyMap = jsonDecode(keyMapJson!);
@@ -79,6 +100,10 @@ class SettingProvider extends ChangeNotifier {
             var isExternalJsonKeyMap = keyIsExternalSignerMapJson != null
                 ? jsonDecode(keyIsExternalSignerMapJson)
                 : null;
+            if (keyExternalSignerPackageMapJson != null) {
+              _keyExternalSignerPackageMap = Map<String, String>.from(
+                  jsonDecode(keyExternalSignerPackageMapJson));
+            }
             if (jsonKeyMap != null) {
               for (var entry in (jsonKeyMap as Map<String, dynamic>).entries) {
                 _keyMap[entry.key] = entry.value;
@@ -123,6 +148,16 @@ class SettingProvider extends ChangeNotifier {
         false;
   }
 
+  /// NIP-55 signer app package for the current key, if it is an external signer key.
+  String? get externalSignerPackage =>
+      externalSignerPackageIndex(_settingData!.privateKeyIndex);
+
+  String? externalSignerPackageIndex(int? index) {
+    if (index == null || !isExternalSignerKeyIndex(index)) return null;
+    return _keyExternalSignerPackageMap[index.toString()] ??
+        LEGACY_EXTERNAL_SIGNER_PACKAGE;
+  }
+
   bool isExternalSignerKeyIndex(int index) {
     return _keyIsExternalSignerMap[index.toString()] ?? false;
   }
@@ -140,7 +175,7 @@ class SettingProvider extends ChangeNotifier {
   }
 
   Future<int> addAndChangeKey(String key, bool isPrivate, bool isExternalSigner,
-      {bool updateUI = false}) async {
+      {bool updateUI = false, String? externalSignerPackage}) async {
     int? findIndex;
     var entries = _keyMap.entries;
     for (var entry in entries) {
@@ -150,6 +185,13 @@ class SettingProvider extends ChangeNotifier {
       }
     }
     if (findIndex != null) {
+      if (isExternalSigner && externalSignerPackage != null) {
+        _keyExternalSignerPackageMap[findIndex.toString()] =
+            externalSignerPackage;
+        await secureStorage.write(
+            key: EXTERNAL_SIGNER_PACKAGE_MAP,
+            value: json.encode(_keyExternalSignerPackageMap));
+      }
       privateKeyIndex = findIndex;
       return findIndex;
     }
@@ -161,6 +203,11 @@ class SettingProvider extends ChangeNotifier {
         _keyMap[index] = key;
         _keyIsPrivateMap[index] = isPrivate;
         _keyIsExternalSignerMap[index] = isExternalSigner;
+        if (isExternalSigner && externalSignerPackage != null) {
+          _keyExternalSignerPackageMap[index] = externalSignerPackage;
+        } else {
+          _keyExternalSignerPackageMap.remove(index);
+        }
 
         _settingData!.privateKeyIndex = i;
 
@@ -170,6 +217,9 @@ class SettingProvider extends ChangeNotifier {
         await secureStorage.write(
             key: IS_EXTERNAL_SIGNER_MAP,
             value: json.encode(_keyIsExternalSignerMap));
+        await secureStorage.write(
+            key: EXTERNAL_SIGNER_PACKAGE_MAP,
+            value: json.encode(_keyExternalSignerPackageMap));
         saveAndNotifyListeners(updateUI: updateUI);
 
         return i;

@@ -1,7 +1,7 @@
 import 'package:awesome_notifications/awesome_notifications.dart';
-import 'package:ndk/domain_layer/entities/filter.dart';
+import 'package:ndk_core/domain_layer/entities/filter.dart';
 import 'package:ndk/domain_layer/entities/metadata.dart';
-import 'package:ndk/domain_layer/entities/nip_01_event.dart';
+import 'package:ndk_core/domain_layer/entities/nip_01_event.dart';
 import 'package:ndk/shared/nips/nip25/reactions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:yana/nostr/event_kind.dart';

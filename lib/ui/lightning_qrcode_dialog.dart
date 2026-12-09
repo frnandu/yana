@@ -5,7 +5,7 @@ import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:pretty_qr_code/pretty_qr_code.dart';
+import 'package:yana/ui/qr_view.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../utils/base.dart';
@@ -55,14 +55,10 @@ class _LightningQrcodeDialog extends State<LightningQrcodeDialog> {
         left: Base.BASE_PADDING_HALF,
         right: Base.BASE_PADDING_HALF,
       ),
-      child: PrettyQrView.data(
-          data: widget.invoice,
-          decoration: const PrettyQrDecoration(
-            shape: PrettyQrSmoothSymbol(roundFactor: 0),
-            image: PrettyQrDecorationImage(
-              image: const AssetImage('assets/imgs/logo/logo-new.png'),
-            ),
-          )),
+      child: QrView(
+        data: widget.invoice,
+        image: const AssetImage('assets/imgs/logo/logo-new.png'),
+      ),
       // child: PrettyQr(
       //   data: nip19Pubkey,
       //   size: QR_WIDTH,

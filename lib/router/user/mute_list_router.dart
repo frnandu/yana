@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:ndk/ndk.dart';
-import 'package:ndk/shared/helpers/relay_helper.dart';
-import 'package:ndk/shared/nips/nip01/helpers.dart';
+import 'package:ndk_core/shared/helpers/relay_helper.dart';
+import 'package:ndk_core/shared/nips/nip01/helpers.dart';
 import 'package:provider/provider.dart';
 import 'package:yana/main.dart';
 import 'package:yana/provider/filter_provider.dart';
@@ -12,7 +12,7 @@ import 'package:yana/provider/relay_provider.dart';
 import 'package:yana/utils/router_path.dart';
 
 import '../../i18n/i18n.dart';
-import '../../nostr/nip19/nip19.dart';
+import '../../nostr/nip19/nip19.dart' hide Nip19;
 import '../../nostr/relay_metadata.dart';
 import '../../ui/confirm_dialog.dart';
 import 'package:go_router/go_router.dart';
@@ -106,7 +106,7 @@ class _MuteListRouter extends State<MuteListRouter>
         child: RefreshIndicator(
           onRefresh: () async {
             Nip51List? refreshedList = await ndk.lists.getSingleNip51List(
-                muteList!.kind, loggedUserSigner!,
+                muteList!.kind,
                 forceRefresh: true);
             refreshedList ??= Nip51List(
                 pubKey: muteList!.pubKey,

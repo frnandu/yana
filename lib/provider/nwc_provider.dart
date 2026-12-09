@@ -152,7 +152,7 @@ class NwcProvider extends ChangeNotifier {
       } catch (e) {
         EasyLoading.showError(e.toString(),
             duration: const Duration(seconds: 5));
-        Logger.log.e(e);
+        Logger.log.e(() => e);
         return null;
       }
     }

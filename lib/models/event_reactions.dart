@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:ndk/domain_layer/entities/nip_01_event.dart';
+import 'package:ndk_core/domain_layer/entities/nip_01_event.dart';
 import 'package:ndk/shared/nips/nip25/reactions.dart';
 
 import '../main.dart';

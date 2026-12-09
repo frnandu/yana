@@ -9,7 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:ndk/domain_layer/entities/metadata.dart';
 import 'package:ndk/domain_layer/usecases/nwc/nwc_notification.dart';
 import 'package:ndk/domain_layer/usecases/nwc/responses/list_transactions_response.dart';
-import 'package:pretty_qr_code/pretty_qr_code.dart';
+import 'package:yana/ui/qr_view.dart';
 import 'package:provider/provider.dart';
 import 'package:sliding_up_panel/sliding_up_panel.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -113,19 +113,12 @@ class _WalletReceiveRouter extends State<WalletReceiveRouter> {
             decoration: const BoxDecoration(
               color: Colors.white,
             ),
-            child: PrettyQrView.data(
-                errorCorrectLevel: QrErrorCorrectLevel.H,
-                data: metadata.lud16!,
-                decoration: const PrettyQrDecoration(
-                  // background: Colors.white,
-                  shape:
-                      PrettyQrSmoothSymbol(color: Colors.black, roundFactor: 0),
-                  image: PrettyQrDecorationImage(
-                    scale: 0.30,
-                    padding: EdgeInsets.all(20),
-                    image: const AssetImage('assets/imgs/logo/logo-new.png'),
-                  ),
-                ))));
+            child: QrView(
+              data: metadata.lud16!,
+              color: Colors.black,
+              imageScale: 0.3,
+              image: const AssetImage('assets/imgs/logo/logo-new.png'),
+            )));
         list.add(const SizedBox(height: 10));
         list.add(UserPicComponent(
           pubkey: loggedUserSigner!.getPublicKey(),

@@ -3,7 +3,8 @@ import 'dart:developer';
 
 import 'package:bech32/bech32.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
-import 'package:ndk/domain_layer/entities/nip_01_event.dart';
+import 'package:ndk_core/data_layer/models/nip_01_event_model.dart';
+import 'package:ndk_core/domain_layer/entities/nip_01_event.dart';
 import 'package:yana/main.dart';
 
 import '../../utils/dio_util.dart';
@@ -101,13 +102,14 @@ class Zap {
       tags.add(["poll_option", pollOption!]);
     }
     var event = Nip01Event(pubKey: loggedUserSigner!.getPublicKey(), kind: kind.EventKind.ZAP_REQUEST, tags: tags, content: eventContent);
-    await loggedUserSigner!.sign(event);
+    event = await loggedUserSigner!.sign(event);
     if (StringUtil.isBlank(event.sig)) {
       EasyLoading.showError("Zap request is not signed", duration: const Duration(seconds: 5));
       return null;
     }
-    log(jsonEncode(event));
-    var eventStr = Uri.encodeQueryComponent(jsonEncode(event));
+    var eventJson = Nip01EventModel.fromEntity(event).toJsonString();
+    log(eventJson);
+    var eventStr = Uri.encodeQueryComponent(eventJson);
     callback += "&nostr=$eventStr";
 
     log("getInvoice callback $callback");

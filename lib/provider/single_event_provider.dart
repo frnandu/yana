@@ -1,8 +1,8 @@
-import 'package:ndk/config/bootstrap_relays.dart';
+import 'package:ndk_core/config/bootstrap_relays.dart';
 import 'package:ndk/ndk.dart';
 import 'package:flutter/material.dart';
-import 'package:ndk/shared/helpers/relay_helper.dart';
-import 'package:ndk/shared/logger/logger.dart';
+import 'package:ndk_core/shared/helpers/relay_helper.dart';
+import 'package:ndk_core/shared/logger/logger.dart';
 
 import '../main.dart';
 import '../utils/later_function.dart';
@@ -52,7 +52,7 @@ class SingleEventProvider extends ChangeNotifier with LaterFunction {
       }
     }, onError: (error) {
       notFoundEventIds.add(id);
-      Logger.log.e("$error onERROR for single event provider loading id $id");
+      Logger.log.e(() => "$error onERROR for single event provider loading id $id");
     });
     return null;
   }

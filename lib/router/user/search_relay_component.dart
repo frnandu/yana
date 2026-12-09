@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:ndk/domain_layer/entities/relay.dart';
-import 'package:ndk/domain_layer/entities/relay_connectivity.dart';
+import 'package:ndk_core/domain_layer/entities/relay.dart';
+import 'package:ndk_core/domain_layer/entities/relay_connectivity.dart';
 
 import '../../main.dart';
 import '../../utils/base.dart';

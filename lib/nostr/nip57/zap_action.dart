@@ -1,5 +1,5 @@
-import 'package:ndk/domain_layer/entities/read_write.dart';
-import 'package:ndk/domain_layer/entities/relay_set.dart';
+import 'package:ndk_core/domain_layer/entities/read_write.dart';
+import 'package:ndk_core/domain_layer/entities/relay_set.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:ndk/domain_layer/usecases/nwc/nwc_notification.dart';

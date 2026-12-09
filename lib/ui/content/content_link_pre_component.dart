@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_link_previewer/flutter_link_previewer.dart';
-import 'package:flutter_chat_types/flutter_chat_types.dart';
+import 'package:flutter_chat_core/flutter_chat_core.dart' show LinkPreviewData;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:yana/main.dart';
 import 'package:yana/provider/link_preview_data_provider.dart';
@@ -26,7 +26,7 @@ class _ContentLinkPreComponent extends State<ContentLinkPreComponent> {
     var themeData = Theme.of(context);
     var cardColor = themeData.cardColor;
 
-    return Selector<LinkPreviewDataProvider, PreviewData?>(
+    return Selector<LinkPreviewDataProvider, LinkPreviewData?>(
       builder: (context, data, child) {
         return Container(
           margin: const EdgeInsets.all(Base.BASE_PADDING),
@@ -43,19 +43,15 @@ class _ContentLinkPreComponent extends State<ContentLinkPreComponent> {
           ),
           child: LinkPreview(
             enableAnimation: true,
-            onPreviewDataFetched: (data) {
+            onLinkPreviewDataFetched: (data) {
               // Save preview data
               linkPreviewDataProvider.set(widget.link, data);
             },
-            linkStyle: TextStyle(decoration: TextDecoration.none, fontSize: themeData.textTheme.labelSmall!.fontSize),
-            previewData: data,
+            linkPreviewData: data,
             text: widget.link,
-            width: mediaDataCache.size.width,
-            openOnPreviewImageTap: true,
-            openOnPreviewTitleTap: true,
-            onLinkPressed: (link) {
+            maxWidth: mediaDataCache.size.width,
+            onTap: (link) {
               launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
-              // WebViewRouter.open(context, link);
             },
           ),
         );

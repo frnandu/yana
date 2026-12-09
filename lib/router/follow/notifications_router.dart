@@ -83,7 +83,7 @@ class _NotificationsRouter extends KeepAliveCustState<NotificationsRouter>
             delegate: FlutterListViewDelegate(
               (BuildContext context, int index) {
                 var event = events[index];
-                event.content = event.content.replaceAll('+', '❤');
+                event = event.copyWith(content: event.content.replaceAll('+', '❤'));
                 if (event.kind == kind.EventKind.ZAP_RECEIPT &&
                     StringUtil.isBlank(event.content)) {
                   return ZapEventListComponent(event: event);

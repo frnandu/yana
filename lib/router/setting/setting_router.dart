@@ -5,7 +5,7 @@ import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:ndk/ndk.dart';
-import 'package:ndk/shared/nips/nip01/helpers.dart';
+import 'package:ndk_core/shared/nips/nip01/helpers.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
 import 'package:provider/provider.dart';
 import 'package:settings_ui/settings_ui.dart';
@@ -463,7 +463,7 @@ class _SettingRouter extends State<SettingRouter> with WhenStopFunction {
             });
             try {
               Nip51List? list = await ndk.lists
-                  .getSingleNip51List(Nip51List.kMute, loggedUserSigner!);
+                  .getSingleNip51List(Nip51List.kMute);
               finished = true;
               context.push(RouterPath.MUTE_LIST,
                   extra: list ??
@@ -513,7 +513,7 @@ class _SettingRouter extends State<SettingRouter> with WhenStopFunction {
             });
             try {
               Nip51List? list = await ndk.lists.getSingleNip51List(
-                  Nip51List.kBlockedRelays, loggedUserSigner!);
+                  Nip51List.kBlockedRelays);
               finished = true;
               context.push(RouterPath.RELAY_LIST,
                   extra: list ??
@@ -569,7 +569,7 @@ class _SettingRouter extends State<SettingRouter> with WhenStopFunction {
               });
               try {
                 Nip51List? list = await ndk.lists.getSingleNip51List(
-                    Nip51List.kSearchRelays, loggedUserSigner!);
+                    Nip51List.kSearchRelays);
                 finished = true;
                 context.push(RouterPath.RELAY_LIST,
                     extra: list ??

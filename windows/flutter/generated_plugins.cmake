@@ -9,21 +9,18 @@ list(APPEND FLUTTER_PLUGIN_LIST
   emoji_picker_flutter
   file_saver
   file_selector_windows
-  flutter_inappwebview_windows
   flutter_secure_storage_windows
   local_auth_windows
   objectbox_flutter_libs
   permission_handler_windows
-  protocol_handler_windows
-  screen_retriever_windows
-  share_plus
+  protocol_handler
   url_launcher_windows
-  window_manager
+  share_plus
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
   flutter_local_notifications_windows
-  rust_lib_ndk
+  jni
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)

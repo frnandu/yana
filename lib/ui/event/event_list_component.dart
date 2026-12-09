@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:ndk/domain_layer/entities/nip_01_event.dart';
+import 'package:ndk_core/data_layer/models/nip_01_event_model.dart';
+import 'package:ndk_core/domain_layer/entities/nip_01_event.dart';
 import 'package:yana/main.dart';
 import 'package:yana/utils/string_util.dart';
 
@@ -152,7 +153,7 @@ class _EventListComponent extends State<EventListComponent> {
       if (widget.event.content.contains("\"pubkey\"")) {
         try {
           var jsonMap = jsonDecode(widget.event.content);
-          var repostEvent = Nip01Event.fromJson(jsonMap);
+          var repostEvent = Nip01EventModel.fromJson(jsonMap);
           context.push(RouterPath.THREAD_DETAIL, extra: repostEvent);
           return;
         } catch (e) {

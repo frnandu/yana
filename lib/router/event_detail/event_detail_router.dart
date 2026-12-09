@@ -1,6 +1,6 @@
 import 'package:flutter_list_view/flutter_list_view.dart';
 import 'package:go_router/go_router.dart';
-import 'package:ndk/domain_layer/entities/nip_01_event.dart';
+import 'package:ndk_core/domain_layer/entities/nip_01_event.dart';
 import 'package:ndk/shared/nips/nip25/reactions.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';

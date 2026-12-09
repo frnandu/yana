@@ -16,11 +16,11 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.17.2+7004
+version: 0.18.0+7005
 versionCode: 3000
 
 environment:
-  sdk: '>=3.4.0 <3.11.0'
+  sdk: '>=3.13.0 <4.0.0'
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -33,13 +33,13 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  go_router: ^16.0.0 # Added go_router
+  go_router: ^18.2.0 # Added go_router
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
 #  cupertino_icons: ^1.0.2
-  connectivity_plus: ^6.1.4
-  pointycastle: ^3.9.1
+  connectivity_plus: ^7.3.2
+  pointycastle: ^4.0.0
   convert: ^3.1.1
   provider: ^6.0.5
   shared_preferences: ^2.1.1
@@ -48,14 +48,14 @@ dependencies:
   bip340: ^0.3.0
   string_validator: ^1.0.0
   http: ^1.4.0
-  get_time_ago: ^2.1.1
-  cached_network_image: ^3.4.1
+  get_time_ago: ^3.0.2
+  cached_network_image: ^4.1.1
   photo_manager: ^3.6.3
   flutter_native_splash: ^2.3.2
   flutter_animate: ^4.1.1+1
   bech32: ^0.2.2
   hex: ^0.2.0
-  file_picker: ^10.1.9
+  file_picker: ^13.0.0
   dio: ^5.1.2
   dio_cookie_manager: ^3.0.0
   emoji_picker_flutter: ^4.2.0
@@ -64,61 +64,62 @@ dependencies:
   webview_flutter: ^4.13.0
   photo_view: ^0.15.0
   #screenshot: ^3.0.0
-  share_plus: ^11.0.0
+  share_plus: ^13.3.1
   video_player: ^2.9.5
   image_picker: ^1.1.2
   keframe: ^3.0.0
-  pretty_qr_code: ^3.3.0
-  flutter_link_previewer: ^3.2.1
+  qr: ^4.0.1
+  flutter_link_previewer: ^4.2.1
+  flutter_chat_core: ^2.9.1
   easy_image_viewer: ^1.2.1
-  android_intent_plus: ^5.2.2
+  android_intent_plus: ^6.1.0
   url_launcher: ^6.1.11
   flutter_placeholder_textlines: ^1.2.0
-  google_fonts: ^6.2.1
+  google_fonts: ^8.2.1 # v9 moved to material_ui; bump together with the app-wide material_ui migration
   #flutter_font_picker: ^1.3.0
-  local_auth: ^2.1.6
+  local_auth: ^3.0.2
   crypto: ^3.0.3
   mime: ^2.0.0
   pretty_dio_logger: ^1.3.1
   flutter_markdown: ^0.7.5
-  window_manager: ^0.5.0
+  window_manager: ^0.7.2
   mobile_scanner: ^7.0.0
   image: ^4.5.3
   #  mobile_scanner: ^5.2.1
-  image_gallery_saver_plus: ^4.0.1 #: ^2.0.3
+  image_gallery_saver_plus: ^5.1.1 #: ^2.0.3
   percent_indicator: ^4.2.4
-  permission_handler: ^12.0.0+1
-  file_saver: ^0.2.4
-  youtube_player_flutter: ^9.1.1
+  permission_handler: ^13.1.1
+  file_saver: ^0.7.0
+  youtube_player_flutter: ^11.0.0
   auto_size_text_field: ^2.2.1
   numberpicker: ^2.1.2
   table_calendar: ^3.0.9
   intl: ^0.20.1
-  device_info_plus: ^11.3.0
-  package_info_plus: ^8.3.0
-  assorted_layout_widgets: ^10.4.4
-  flutter_secure_storage: ^9.2.4
-  settings_ui: ^2.0.2
+  device_info_plus: ^13.3.0
+  package_info_plus: ^10.2.2
+  assorted_layout_widgets: ^13.3.3
+  flutter_secure_storage: ^10.3.4 # do NOT jump to v11 directly: v10 migrates legacy EncryptedSharedPreferences data (users keys), v11 can no longer read it
+  settings_ui: ^4.0.2
   tuple: ^2.0.2
 #  flutter_spinkit: ^5.2.0
 #  loading_animation_widget: ^1.2.0
 #  flutter_app_badger: ^1.5.0
   awesome_notifications_core: ^0.10.1
-  awesome_notifications: ^0.10.1
+  awesome_notifications: ^1.0.0
   #workmanager: ^0.5.1
 #  flutter_background_service: ^5.0.10
-  flutter_local_notifications: ^19.2.1
+  flutter_local_notifications: ^23.0.4
 #  flutter_isolate: ^2.0.4
 #  secp256k1: ^0.3.0
   scrollable_positioned_list: ^0.3.8
   flutter_svg: ^2.0.7
-  protocol_handler: ^0.2.0
+  protocol_handler: ^0.3.1
 #  app_links: ^6.4.0
   flutter_spinkit: ^5.2.0
 #  isar: ^4.0.0-dev.14
 #  isar_flutter_libs: ^4.0.0-dev.14
   path_provider: ^2.1.1
-  flutter_easyloading: ^3.0.5
+  flutter_easyloading: ^4.0.2
   visibility_detector: ^0.4.0+2
   confetti: ^0.8.0
   flutter_timer_countdown: ^1.0.7
@@ -131,13 +132,11 @@ dependencies:
   #chewie: ^1.11.3
   #appinio_video_player: ^1.3.0
   flick_video_player: ^0.9.0
-  material_symbols_icons: ^4.2810.1
 
-  ndk: 0.5.0
-  ndk_rust_verifier: 0.4.0
-  ndk_amber: 0.3.0
-  #ndk_isar: 0.2.0
-  ndk_objectbox: 0.2.7-dev.13
+  ndk: ^0.11.0-dev.3
+  ndk_core: ^0.1.0
+  ndk_flutter: ^0.10.3-dev.3
+  ndk_objectbox: ^0.3.1-dev.2
 
 dev_dependencies:
   flutter_launcher_icons: ^0.14.1
@@ -150,7 +149,7 @@ dev_dependencies:
   # activated in the `analysis_options.yaml` file located at the root of your
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
-  flutter_lints: ^5.0.0
+  flutter_lints: ^6.0.0
   build_runner: ^2.4.15
 
 dependency_overrides:
@@ -161,44 +160,33 @@ dependency_overrides:
 #      url: https://github.com/holzgeist/flutter_inappwebview
 #      path: flutter_inappwebview_android
 #      ref: d89b1d32638b49dfc58c4b7c84153be0c269d057
-#  ndk:
-#      path: ../ndk/packages/ndk
-#  ndk_amber:
-#    path: ../ndk/packages/amber
-#  ndk_objectbox:
-#    path: ../ndk/packages/objectbox
-#  ndk_rust_verifier:
-#    path: ../ndk/packages/rust_verifier
-#  rust_lib_ndk:
-#    path: ../ndk/packages/rust_verifier/rust_builder
-#  ndk: 0.6.0-dev.8
-
+  # NDK is consumed from relaystr/ndk master, pinned to a commit for reproducible builds.
+  # Bump the ref (all four together) to pick up newer master.
+  # For local NDK development, swap the git blocks for e.g.  ndk: { path: ../ndk/packages/ndk }
   ndk:
     git:
       url: https://github.com/relaystr/ndk.git
       path: packages/ndk
-      ref: 36a43c31a6e14daa8a226476353dba7d9ff98df2
-#  ndk_objectbox:
-#    git:
-#      url: https://github.com/relaystr/ndk.git
-#      path: packages/objectbox
-#      ref: a8c5c2ad5d208c0b7c66640830bbcd7cdefdad98
-  ndk_amber:
+      ref: 2ff3c844b09036e77d091428d34577653aa32f30
+  ndk_core:
     git:
       url: https://github.com/relaystr/ndk.git
-      path: packages/amber
-      ref: a8c5c2ad5d208c0b7c66640830bbcd7cdefdad98
-
-  ndk_rust_verifier:
+      path: packages/ndk_core
+      ref: 2ff3c844b09036e77d091428d34577653aa32f30
+  ndk_flutter:
     git:
       url: https://github.com/relaystr/ndk.git
-      path: packages/rust_verifier
-      ref: a8c5c2ad5d208c0b7c66640830bbcd7cdefdad98
+      path: packages/ndk_flutter
+      ref: 2ff3c844b09036e77d091428d34577653aa32f30
+  ndk_objectbox:
+    path: ../ndk-obx-fix/packages/objectbox
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 # The following section is specific to Flutter packages.
 flutter:
+  # used when no --flavor is given (flutter run / build without flavor)
+  default-flavor: full
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
@@ -234,6 +222,10 @@ flutter:
   fonts:
     # For details regarding fonts from package dependencies,
     # see https://flutter.dev/custom-fonts/#from-packages
+    # Variable Material Symbols (Outlined) used by lib/ui/symbols.dart
+    - family: MaterialSymbolsOutlined
+      fonts:
+        - asset: assets/fonts/MaterialSymbolsOutlined.ttf
 #    - family: Montserrat
 #      fonts:
 #        - asset: assets/fonts/Montserrat/Montserrat-Thin.ttf

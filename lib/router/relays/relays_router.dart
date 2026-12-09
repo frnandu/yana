@@ -1,9 +1,9 @@
 import 'package:flutter_list_view/flutter_list_view.dart';
-import 'package:ndk/domain_layer/entities/read_write_marker.dart';
-import 'package:ndk/domain_layer/entities/relay.dart';
+import 'package:ndk_core/domain_layer/entities/read_write_marker.dart';
+import 'package:ndk_core/domain_layer/entities/relay.dart';
 import 'package:ndk/domain_layer/entities/user_relay_list.dart';
-import 'package:ndk/shared/helpers/relay_helper.dart';
-import 'package:ndk/shared/nips/nip01/helpers.dart';
+import 'package:ndk_core/shared/helpers/relay_helper.dart';
+import 'package:ndk_core/shared/nips/nip01/helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:provider/provider.dart';
@@ -226,9 +226,8 @@ class _RelaysRouter extends CustState<RelaysRouter> with WhenStopFunction {
     // itemScrollController.jumpTo(index: userRelayList!.relays.length-1);
     List<String> result = await relayProvider.findRelays(controller.text);
     for (var url in result) {
-      if (ndk.relays.getRelayConnectivity(url) == null ||
-          ndk.relays.getRelayConnectivity(url)!.relayInfo == null) {
-        ndk.relays.getRelayInfo(url).then((value) {
+      if (relayInfoCache.get(url) == null) {
+        relayInfoCache.fetch(url).then((value) {
           if (!disposed) {
             setState(() {});
           }

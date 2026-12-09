@@ -28,7 +28,7 @@ class FollowersProvider extends ChangeNotifier {
     _followersSubscription = ndk.requests.subscription(
       name: "followers-provider",
       filters: [filter],
-      explicitRelays: ndk.relays.globalState.relays.keys,
+      explicitRelays: ndk.relays.globalState.relays.keys.map((k) => k.url).toSet(),
     );
     _followersSubscription!.stream.listen((event) {
       var oldEvent = _followedMap[event.pubKey];

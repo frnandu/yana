@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:ndk/domain_layer/entities/relay_set.dart';
+import 'package:ndk_core/domain_layer/entities/relay_set.dart';
 import 'package:ndk/ndk.dart';
 
 import '../main.dart';

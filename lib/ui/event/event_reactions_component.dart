@@ -6,7 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_spinkit/flutter_spinkit.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:yana/ui/symbols.dart';
+import 'package:ndk_core/data_layer/models/nip_01_event_model.dart';
 import 'package:ndk/entities.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -381,7 +382,7 @@ class _EventReactionsComponent extends State<EventReactionsComponent> {
 
   void onPopupSelected(String value) async {
     if (value == "copyEvent") {
-      var text = jsonEncode(widget.event.toJson());
+      var text = jsonEncode(Nip01EventModel.fromEntity(widget.event).toJson());
       _doCopy(text);
     } else if (value == "copyPubkey") {
       var text = Nip19.encodePubKey(widget.event.pubKey);
@@ -576,7 +577,7 @@ class _EventReactionsComponent extends State<EventReactionsComponent> {
         if (widget.event.sources.isNotEmpty) {
           relayAddr = widget.event.sources[0];
         }
-        var content = jsonEncode(widget.event.toJson());
+        var content = jsonEncode(Nip01EventModel.fromEntity(widget.event).toJson());
 
         List<String> tag = ["e", widget.event.id];
         if (StringUtil.isNotBlank(relayAddr)) {

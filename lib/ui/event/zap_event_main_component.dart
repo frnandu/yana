@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:developer';
 
-import 'package:ndk/domain_layer/entities/nip_01_event.dart';
+import 'package:ndk_core/data_layer/models/nip_01_event_model.dart';
+import 'package:ndk_core/domain_layer/entities/nip_01_event.dart';
 import 'package:flutter/material.dart';
 
 import '../../nostr/event_relation.dart';
@@ -50,7 +51,7 @@ class _ZapEventMainComponent extends State<ZapEventMainComponent> {
     if (StringUtil.isNotBlank(zapRequestEventStr)) {
       try {
         var eventJson = jsonDecode(zapRequestEventStr!);
-        var zapRequestEvent = Nip01Event.fromJson(eventJson);
+        var zapRequestEvent = Nip01EventModel.fromJson(eventJson);
         senderPubkey = zapRequestEvent.pubKey;
       } catch (e) {
         log("jsonDecode zapRequest error ${e.toString()}");

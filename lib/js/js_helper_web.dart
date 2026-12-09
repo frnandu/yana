@@ -1,32 +1,19 @@
 @JS()
-library script.js;
+library;
 
-import 'dart:js_util';
+import 'dart:js_interop';
 
-import 'package:ndk/domain_layer/entities/nip_01_event.dart';
-import 'package:js/js.dart';
+// Global helpers defined in web/index.html, backed by window.nostr (NIP-07).
+@JS('getPublicKey')
+external JSPromise<JSString> _getPublicKey();
 
-// This function will do Promise to return something
-@JS()
-external dynamic getPublicKey();
-
-// This function will open new popup window for given URL.
-@JS()
-external dynamic signEvent(Nip01Event event);
-
-
-// This function will open new popup window for given URL.
-@JS()
-external dynamic signSchnorr(String msg);
+@JS('signSchnorr')
+external JSPromise<JSString> _signSchnorr(String msg);
 
 Future<String> getPublicKeyAsync() async {
-  return await promiseToFuture(await getPublicKey());
-}
-
-Future<Nip01Event> signEventAsync(Nip01Event event) async {
-  return await promiseToFuture(await signEvent(event));
+  return (await _getPublicKey().toDart).toDart;
 }
 
 Future<String> signSchnorrAsync(String msg) async {
-  return await promiseToFuture(await signSchnorr(msg));
+  return (await _signSchnorr(msg).toDart).toDart;
 }

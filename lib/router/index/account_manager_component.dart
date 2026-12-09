@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ndk/ndk.dart';
-import 'package:ndk_amber/data_layer/repositories/signers/amber_event_signer.dart';
 import 'package:provider/provider.dart';
 import 'package:yana/provider/setting_provider.dart';
 
@@ -14,8 +13,7 @@ import '../../i18n/i18n.dart';
 import '../../js/js_helper_mobile.dart' as js;
 import '../../main.dart';
 import '../../nostr/client_utils/keys.dart';
-import '../../nostr/nip07/extension_event_signer.dart';
-import '../../nostr/nip19/nip19.dart';
+import '../../nostr/nip19/nip19.dart' hide Nip19;
 import '../../provider/data_util.dart';
 import '../../utils/base.dart';
 import '../../utils/platform_util.dart';
@@ -190,15 +188,8 @@ class AccountsState extends State<AccountsComponent> {
         maskType: EasyLoadingMaskType.black,
         dismissOnTap: true);
 
-    String? key = settingProvider.key;
-    bool isPrivate = settingProvider.isPrivateKey;
-    String publicKey = isPrivate ? getPublicKey(key!) : key!;
-    EventSigner eventSigner = settingProvider.isExternalSignerKey
-        ? AmberEventSigner(publicKey: publicKey, amberFlutterDS: amberFlutterDS)
-        : isPrivate || !PlatformUtil.isWeb()
-            ? Bip340EventSigner(
-                privateKey: isPrivate ? key : null, publicKey: publicKey)
-            : Nip07EventSigner(await js.getPublicKeyAsync());
+    EventSigner eventSigner = createEventSignerForCurrentKey();
+
     // await ndk.destroy();
     // ndk = Ndk(
     //     NdkConfig(

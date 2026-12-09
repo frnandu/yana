@@ -2,7 +2,7 @@ import 'package:ndk/entities.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:pretty_qr_code/pretty_qr_code.dart';
+import 'package:yana/ui/qr_view.dart';
 import 'package:provider/provider.dart';
 import 'package:yana/nostr/nip19/nip19.dart';
 import 'package:yana/utils/router_path.dart';
@@ -78,7 +78,7 @@ class _QrcodeDialog extends State<QrcodeDialog> {
         left: Base.BASE_PADDING_HALF,
         right: Base.BASE_PADDING_HALF,
       ),
-      child: PrettyQr(
+      child: QrView(
         data: nip19Pubkey,
         size: QR_WIDTH,
       ),

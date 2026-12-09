@@ -1,15 +1,11 @@
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:ndk/ndk.dart';
-import 'package:ndk_amber/data_layer/repositories/signers/amber_event_signer.dart';
+import 'package:ndk_flutter/ndk_flutter.dart' show Nip55EventSigner, Nip55Signer;
 import 'package:yana/config/app_features.dart';
 import 'package:yana/main.dart';
 import 'package:yana/nostr/client_utils/keys.dart';
-import 'package:yana/nostr/nip07/extension_event_signer.dart';
-import 'package:yana/nostr/nip19/nip19.dart';
 import 'package:yana/provider/data_util.dart';
-import 'package:yana/utils/platform_util.dart';
 import 'package:yana/utils/string_util.dart';
-import '/js/js_helper.dart' as js;
 
 class Base {
   static const double BASE_PADDING = 12;
@@ -18,8 +14,36 @@ class Base {
   static double BASE_FONT_SIZE_PC = 16;
 }
 
+/// Signer for a stored account: NIP-55 external signer app, local key, or read-only.
+EventSigner createEventSigner({
+  required String publicKey,
+  String? privateKey,
+  bool isExternalSigner = false,
+  String? externalSignerPackage,
+}) {
+  if (isExternalSigner) {
+    return Nip55EventSigner(
+        publicKey: publicKey,
+        nip55Signer: Nip55Signer(package: externalSignerPackage));
+  }
+  return Bip340EventSigner(privateKey: privateKey, publicKey: publicKey);
+}
+
+/// Signer for the account currently selected in settings.
+EventSigner createEventSignerForCurrentKey() {
+  String key = settingProvider.key!;
+  bool isPrivate = settingProvider.isPrivateKey;
+  return createEventSigner(
+    publicKey: isPrivate ? getPublicKey(key) : key,
+    privateKey: isPrivate ? key : null,
+    isExternalSigner: settingProvider.isExternalSignerKey,
+    externalSignerPackage: settingProvider.externalSignerPackage,
+  );
+}
+
 Future<void> doLogin(
-    String key, bool pubOnly, bool newKey, bool isExternalSigner) async {
+    String key, bool pubOnly, bool newKey, bool isExternalSigner,
+    {String? externalSignerPackage}) async {
   EasyLoading.showToast("Initializing...",
       dismissOnTap: true,
       duration: const Duration(seconds: 15),
@@ -45,16 +69,8 @@ Future<void> doLogin(
     followEventProvider?.clear();
     followNewEventProvider?.clear();
     await settingProvider.addAndChangeKey(key, !isPublic, isExternalSigner,
-        updateUI: false);
-    bool isPrivate = !isPublic;
-    String publicKey = isPrivate ? getPublicKey(key) : key;
-    EventSigner eventSigner = settingProvider.isExternalSignerKey
-        ? AmberEventSigner(publicKey: publicKey, amberFlutterDS: amberFlutterDS)
-        : isPrivate || !PlatformUtil.isWeb()
-            ? Bip340EventSigner(
-                privateKey: isPrivate ? key : null, publicKey: publicKey)
-            : Nip07EventSigner(await js.getPublicKeyAsync());
-    ndk.accounts.loginExternalSigner(signer: eventSigner);
+        updateUI: false, externalSignerPackage: externalSignerPackage);
+    ndk.accounts.loginExternalSigner(signer: createEventSignerForCurrentKey());
 
     await initRelayManager(isPublic ? key : getPublicKey(key), newKey);
   } catch (e) {

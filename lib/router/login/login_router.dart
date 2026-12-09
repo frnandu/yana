@@ -1,10 +1,9 @@
-import 'package:amberflutter/amberflutter.dart';
+import 'package:ndk_flutter/ndk_flutter.dart' show Nip55Signer, Nip55Permission;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ndk/ndk.dart';
-import 'package:ndk_amber/data_layer/repositories/signers/amber_event_signer.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:yana/utils/platform_util.dart';
 import 'package:yana/utils/router_path.dart';
@@ -13,7 +12,6 @@ import '/js/js_helper.dart' as js;
 import '../../i18n/i18n.dart';
 import '../../main.dart';
 import '../../nostr/client_utils/keys.dart';
-import '../../nostr/nip07/extension_event_signer.dart';
 import '../../nostr/nip19/nip19.dart';
 import '../../provider/data_util.dart';
 import '../../utils/base.dart' as base;
@@ -313,16 +311,17 @@ class _LoginRouter extends State<LoginRouter>
   }
 
   Future<void> doLoginExternalSigner() async {
-    final amber = Amberflutter();
-    final key = await amber.getPublicKey(
+    final login = await const Nip55Signer().login(
       permissions: const [
-        Permission(type: 'nip04_decrypt'),
+        ...Nip55Signer.defaultPermissions,
+        Nip55Permission(type: 'decrypt_zap_event'),
       ],
     );
-    if (key['signature'] == null) return;
+    if (login == null) return;
     AccountsState.clearCurrentMemInfo();
 
-    base.doLogin(key['signature'], true, false, true);
+    base.doLogin(login.pubkey, true, false, true,
+        externalSignerPackage: login.package);
     context.pop();
   }
 }
