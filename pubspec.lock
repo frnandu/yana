@@ -1393,8 +1393,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/ndk"
-      ref: "2ff3c844b09036e77d091428d34577653aa32f30"
-      resolved-ref: "2ff3c844b09036e77d091428d34577653aa32f30"
+      ref: f6ba4c07152ed08265ff6c66bb5574dac5bf56c6
+      resolved-ref: f6ba4c07152ed08265ff6c66bb5574dac5bf56c6
       url: "https://github.com/relaystr/ndk.git"
     source: git
     version: "0.11.0-dev.3"
@@ -1402,8 +1402,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/ndk_core"
-      ref: "2ff3c844b09036e77d091428d34577653aa32f30"
-      resolved-ref: "2ff3c844b09036e77d091428d34577653aa32f30"
+      ref: f6ba4c07152ed08265ff6c66bb5574dac5bf56c6
+      resolved-ref: f6ba4c07152ed08265ff6c66bb5574dac5bf56c6
       url: "https://github.com/relaystr/ndk.git"
     source: git
     version: "0.1.0"
@@ -1411,17 +1411,19 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/ndk_flutter"
-      ref: "2ff3c844b09036e77d091428d34577653aa32f30"
-      resolved-ref: "2ff3c844b09036e77d091428d34577653aa32f30"
+      ref: f6ba4c07152ed08265ff6c66bb5574dac5bf56c6
+      resolved-ref: f6ba4c07152ed08265ff6c66bb5574dac5bf56c6
       url: "https://github.com/relaystr/ndk.git"
     source: git
     version: "0.10.3-dev.3"
   ndk_objectbox:
     dependency: "direct main"
     description:
-      path: "../ndk-obx-fix/packages/objectbox"
-      relative: true
-    source: path
+      path: "packages/objectbox"
+      ref: f6ba4c07152ed08265ff6c66bb5574dac5bf56c6
+      resolved-ref: f6ba4c07152ed08265ff6c66bb5574dac5bf56c6
+      url: "https://github.com/relaystr/ndk.git"
+    source: git
     version: "0.3.1-dev.2"
   nested:
     dependency: transitive
