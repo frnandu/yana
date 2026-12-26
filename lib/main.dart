@@ -207,8 +207,7 @@ const DEFAULT_BLOSSOM_SERVERS = [
   'https://blossom.band',
   'https://cdn.hzrd149.com',
   'https://blossom.primal.net',
-  'https://cdn.nostrcheck.me'
-      'https://files.v0l.io',
+  'https://cdn.nostrcheck.me',
 ];
 
 String? _handleNostrUrl(String url) {
