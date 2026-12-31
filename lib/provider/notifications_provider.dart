@@ -106,12 +106,10 @@ class NotificationsProvider extends ChangeNotifier
           pTags: [loggedUserSigner!.getPublicKey()],
           limit: 100);
 
-      await ndk.relays.reconnectRelays(myInboxRelaySet!.urls);
-
       subscription = ndk.requests.subscription(
           name: "notifications-sub",
           filters: [filter],
-          relaySet: myInboxRelaySet!);
+          hintedRelays: myReadRelayHints);
       subscription!.stream.listen((event) {
         onEvent(event);
       });

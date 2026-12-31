@@ -63,7 +63,7 @@ class CommunityInfoProvider extends ChangeNotifier with LaterFunction {
       kind.EventKind.COMMUNITY_DEFINITION,
     ], authors: ids.map((e) => e.pubkey).toList());
     NdkResponse response =
-        ndk.requests.query(filters: [filter], relaySet: myInboxRelaySet!);
+        ndk.requests.query(filters: [filter], hintedRelays: myReadRelayHints);
     response.stream.listen((event) {
       _onEvent(event);
     });

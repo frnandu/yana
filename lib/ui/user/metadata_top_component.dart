@@ -418,7 +418,7 @@ class _MetadataTopComponent extends State<MetadataTopComponent> {
                         Nip51List.kMute,
                         Nip51List.kPubkey,
                         widget.pubkey,
-                        myOutboxRelaySet!.urls,
+                        null,
                         private: value == "mute-private");
                 filterProvider.muteList = muteList;
                 filterProvider.notifyListeners();
@@ -429,7 +429,7 @@ class _MetadataTopComponent extends State<MetadataTopComponent> {
                         Nip51List.kMute,
                         Nip51List.kPubkey,
                         widget.pubkey,
-                        myOutboxRelaySet!.urls);
+                        null);
                 if (muteList != null) {
                   filterProvider.muteList = muteList;
                   filterProvider.notifyListeners();

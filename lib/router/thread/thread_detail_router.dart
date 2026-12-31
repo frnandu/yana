@@ -111,17 +111,15 @@ class _ThreadDetailRouter extends CustState<ThreadDetailRouter>
   void loadEvent() async {
     if (eventId != null) {
       var filter = Filter(ids: [eventId!]);
-      if (myInboxRelaySet != null) {
-        NdkResponse response = ndk.requests.query(
-            name: "thead-detail",
-            explicitRelays: myInboxRelaySet!.urls,
-            filters: [filter]);
-        response.stream.listen((event) {
-          setState(() {
-            loadedEvent = event;
-          });
+      NdkResponse response = ndk.requests.query(
+          name: "thead-detail",
+          hintedRelays: myReadRelayHints,
+          filters: [filter]);
+      response.stream.listen((event) {
+        setState(() {
+          loadedEvent = event;
         });
-      }
+      });
     }
   }
 

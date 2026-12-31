@@ -2,16 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 
 // import 'package:flutter_font_picker/flutter_font_picker.dart';
-import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:ndk/ndk.dart';
 import 'package:ndk_core/shared/nips/nip01/helpers.dart';
-import 'package:percent_indicator/linear_percent_indicator.dart';
 import 'package:provider/provider.dart';
 import 'package:settings_ui/settings_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:yana/models/video_autoplay_preference.dart';
-import 'package:yana/nostr/relay_metadata.dart';
 import 'package:yana/provider/filter_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:yana/router/index/account_manager_component.dart';
@@ -51,13 +47,6 @@ class SettingRouter extends StatefulWidget {
 }
 
 class _SettingRouter extends State<SettingRouter> with WhenStopFunction {
-  bool loadingGossipRelays = false;
-  String? gossipStatus;
-  int gossipCount = 0;
-  int gossipTotal = 0;
-
-  Uri OUTBOX_MODEL_INFO_URL =
-      Uri.parse("https://github.com/frnandu/yana/blob/master/GOSSIP.md");
 
   @override
   Widget build(BuildContext context) {
@@ -229,7 +218,7 @@ class _SettingRouter extends State<SettingRouter> with WhenStopFunction {
         onToggle: (value) {
           settingProvider.themeStyle = value
               ? ThemeStyle.AUTO
-              : MediaQuery.of(context).platformBrightness == Brightness.dark
+              : MediaQuery.platformBrightnessOf(context) == Brightness.dark
                   ? ThemeStyle.DARK
                   : ThemeStyle.LIGHT;
           widget.indexReload();
@@ -248,7 +237,7 @@ class _SettingRouter extends State<SettingRouter> with WhenStopFunction {
             widget.indexReload();
           },
           initialValue: settingProvider.themeStyle == ThemeStyle.AUTO
-              ? MediaQuery.of(context).platformBrightness == Brightness.dark
+              ? MediaQuery.platformBrightnessOf(context) == Brightness.dark
               : settingProvider.themeStyle == ThemeStyle.DARK,
           leading: const Icon(Icons.dark_mode_outlined),
           title: Text(s.Dark_mode)));
@@ -309,145 +298,21 @@ class _SettingRouter extends State<SettingRouter> with WhenStopFunction {
     //   value: getOpenListDefault(settingProvider.autoOpenSensitive).name,
     //   onTap: pickAutoOpenSensitive,
 
-    List<AbstractSettingsTile> networkTiles = [];
-
-    networkTiles.add(SettingsTile.switchTile(
-        activeSwitchColor: themeData.primaryColor,
-        onToggle: (value) {
-          settingProvider.gossip = value ? 1 : 0;
-          if (value && feedRelaySet == null) {
-            rebuildFeedRelaySet();
-          } else {
-            followEventProvider?.refreshPosts();
-          }
-        },
-        initialValue: settingProvider.gossip == OpenStatus.OPEN,
-        leading: GestureDetector(
-            child: Icon(Icons.info_outline, color: themeData.primaryColor),
-            onTap: () {
-              launchUrl(OUTBOX_MODEL_INFO_URL,
-                  mode: LaunchMode.externalApplication);
-            }),
-        title: const Text("Use contacts outbox relays for feed")));
-
-    if (settingProvider.gossip == 1) {
-      networkTiles.add(SettingsTile.navigation(
-          leading: Container(
-              margin: const EdgeInsets.only(left: 20),
-              child: const Icon(Icons.lan_outlined)),
-          trailing: Text('${settingProvider.followeesRelayMinCount}'),
-          onPressed: (context) async {
-            int? old = _settingProvider.followeesRelayMinCount;
-            await pickMinRelays();
-            if (_settingProvider.followeesRelayMinCount! != old) {
-              rebuildFeedRelaySet();
-            }
-          },
-          title: const Text("Minimal amount of relays per contact")));
-
-      networkTiles.add(
-        SettingsTile.navigation(
-            onPressed: (context) {
-              if (feedRelaySet != null &&
-                  feedRelaySet!.urls.isNotEmpty &&
-                  !loadingGossipRelays) {
-                List<RelayMetadata> filteredRelays = feedRelaySet!
-                    .relaysMap.entries
-                    .map((entry) => RelayMetadata.full(
-                        url: entry.key,
-                        read: false,
-                        write: true,
-                        count: entry.value.length))
-                    .toList();
-
-                // List<RelayMetadata> filteredRelays =
-                //     followRelays!.where((relay) {
-                //   Relay? r = followsNostr!.getRelay(relay.url!);
-                //   return r != null;
-                // }).toList();
-                context.push(RouterPath.USER_RELAYS, extra: filteredRelays);
-              }
-            },
-            leading: loadingGossipRelays
-                ? Padding(
-                    padding: EdgeInsets.all(15.0),
-                    child: LinearPercentIndicator(
-                      width: MediaQuery.of(context).size.width - 100,
-                      animation: false,
-                      lineHeight: 40.0,
-                      backgroundColor: themeData.disabledColor,
-                      percent: gossipTotal > 0 ? gossipCount / gossipTotal : 0,
-                      center: Text(
-                        "$gossipStatus $gossipCount/$gossipTotal",
-                        style: TextStyle(color: Colors.black),
-                      ),
-                      linearStrokeCap: LinearStrokeCap.roundAll,
-                      progressColor: themeData.primaryColor,
-                    ))
-                : Container(
-                    margin: const EdgeInsets.only(left: 20),
-                    child: Text(
-                      "Outbox feed relays for all contacts: ",
-                      style: TextStyle(color: themeData.disabledColor),
-                    )),
-            // Container(
-            //     margin: const EdgeInsets.only(left: 20),
-            //     child: Text(
-            //       ,
-            //       style: TextStyle(color: themeData.disabledColor),
-            //     )),
-            trailing: loadingGossipRelays
-                ? Container()
-                : Icon(Icons.navigate_next, color: themeData.disabledColor),
-            title: Selector<RelayProvider, String>(
-                builder: (context, relayNum, child) {
-              if (loadingGossipRelays) {
-                return SpinKitFadingCircle(
-                  color: themeData.disabledColor,
-                  size: 20.0,
-                );
-              }
-              return Text(
-                relayNum,
-                style: TextStyle(color: themeData.disabledColor),
-              );
-            }, selector: (context, _provider) {
-              return "${feedRelaySet != null ? feedRelaySet!.urls.length : 0}"; //_provider.feedRelaysNumStr();
-            })),
-      );
-    }
-
-    networkTiles.add(SettingsTile.switchTile(
-        activeSwitchColor: themeData.primaryColor,
-        onToggle: (value) {
-          settingProvider.inboxForReactions = value ? 1 : 0;
-        },
-        initialValue: settingProvider.inboxForReactions == OpenStatus.OPEN,
-        leading: GestureDetector(
-            child: Icon(Icons.info_outline, color: themeData.primaryColor),
-            onTap: () {
-              launchUrl(OUTBOX_MODEL_INFO_URL,
-                  mode: LaunchMode.externalApplication);
-            }),
-        title: const Text(
-            "Broadcast reactions & replies to inbox relays of participants")));
-
-    if (settingProvider.inboxForReactions == 1) {
-      networkTiles.add(SettingsTile.navigation(
-          leading: Container(
-              margin: const EdgeInsets.only(left: 20),
-              child: const Icon(Icons.lan_outlined)),
-          trailing: Text('${settingProvider.broadcastToInboxMaxCount}'),
-          onPressed: (context) async {
-            int? old = _settingProvider.broadcastToInboxMaxCount;
-            await pickMaxRelays();
-          },
-          title: const Text("Max amount of relays per reaction")));
-    }
-
     List<AbstractSettingsTile> listsTiles = [];
 
     List<AbstractSettingsTile> mediaServersTiles = [];
+
+    List<AbstractSettingsTile> gossipTiles = [
+      SettingsTile.navigation(
+        leading: const Icon(Icons.hub_outlined),
+        title: const Text("Relays per person"),
+        description: const Text(
+            "From how many of their relays the posts and profiles of each "
+            "person are read. More finds more, but opens more connections."),
+        trailing: Text("${settingProvider.gossipRelaysPerPubkey}"),
+        onPressed: (context) => pickGossipRelaysPerPubkey(),
+      ),
+    ];
 
     listsTiles.add(SettingsTile.navigation(
         onPressed: (context) async {
@@ -707,7 +572,7 @@ class _SettingRouter extends State<SettingRouter> with WhenStopFunction {
 
     sections
         .add(SettingsSection(title: Text('Interface'), tiles: interfaceTiles));
-    sections.add(SettingsSection(title: Text('Network'), tiles: networkTiles));
+    sections.add(SettingsSection(title: Text('Gossip'), tiles: gossipTiles));
     sections.add(SettingsSection(title: Text('Files & media'), tiles: mediaServersTiles));
     sections.add(SettingsSection(title: Text('Lists'), tiles: listsTiles));
     if (notificationTiles.isNotEmpty) {
@@ -794,7 +659,6 @@ class _SettingRouter extends State<SettingRouter> with WhenStopFunction {
 
   List<EnumObj>? i18nList;
 
-  List<EnumObj>? relaysNums;
 
   void init(I18n s) {
     if (i18nList == null) {
@@ -803,12 +667,6 @@ class _SettingRouter extends State<SettingRouter> with WhenStopFunction {
       for (var item in I18n.delegate.supportedLocales) {
         var key = LocaleUtil.getLocaleKey(item);
         i18nList!.add(EnumObj(key, key));
-      }
-    }
-    if (relaysNums == null) {
-      relaysNums = [];
-      for (var i = 1; i <= 20; i++) {
-        relaysNums!.add(EnumObj(i, "$i"));
       }
     }
   }
@@ -848,21 +706,6 @@ class _SettingRouter extends State<SettingRouter> with WhenStopFunction {
     }
   }
 
-  Future pickMinRelays() async {
-    EnumObj? resultEnumObj =
-        await EnumSelectorComponent.show(context, relaysNums!);
-    if (resultEnumObj != null) {
-      settingProvider.followeesRelayMinCount = resultEnumObj.value;
-      widget.indexReload();
-      // Future.delayed(Duration(seconds: 1), () {
-      //   setState(() {
-      //     // TODO others setting enumObjList
-      //     i18nList = null;
-      //     themeStyleList = null;
-      //   });
-      // });
-    }
-  }
 
   String getFlagEmoji(String countryCode) {
     // Check if the country code is exactly two letters
@@ -940,21 +783,6 @@ class _SettingRouter extends State<SettingRouter> with WhenStopFunction {
     }
   }
 
-  Future pickMaxRelays() async {
-    EnumObj? resultEnumObj =
-        await EnumSelectorComponent.show(context, relaysNums!);
-    if (resultEnumObj != null) {
-      settingProvider.broadcastToInboxMaxCount = resultEnumObj.value;
-      // widget.indexReload();
-      // Future.delayed(Duration(seconds: 1), () {
-      //   setState(() {
-      //     // TODO others setting enumObjList
-      //     i18nList = null;
-      //     themeStyleList = null;
-      //   });
-      // });
-    }
-  }
 
   List<EnumObj>? lockOpenList;
 
@@ -1005,7 +833,6 @@ class _SettingRouter extends State<SettingRouter> with WhenStopFunction {
       defaultTabListTimeline = [];
       defaultTabListTimeline!.add(EnumObj(0, s.Following));
       defaultTabListTimeline!.add(EnumObj(1, s.Following_replies));
-      defaultTabListTimeline!.add(EnumObj(2, s.Global));
     }
   }
 
@@ -1416,43 +1243,20 @@ class _SettingRouter extends State<SettingRouter> with WhenStopFunction {
     }
   }
 
-  Future<void> rebuildFeedRelaySet() async {
-    setState(() {
-      loadingGossipRelays = true;
-    });
-    RelaySet newRelaySet = await relayProvider.recalculateFeedRelaySet(
-        onProgress: (status, count, total) {
-      setState(() {
-        gossipStatus = status;
-        gossipCount = count;
-        gossipTotal = total;
-      });
-    });
-    setState(() {
-      loadingGossipRelays = false;
-    });
-
-    // await relayProvider.buildNostrFromContactsRelays(
-    //     loggedUserSigner!.getPublicKey(),
-    //     contactListProvider.nip02ContactList!,
-    //     settingProvider.followeesRelayMinCount!, (builtNostr) {
-    //   reloadingFollowNostr = true;
-    //   if (followsNostr != null) {
-    //     followsNostr!.close();
-    //   }
-    //   followsNostr = builtNostr;
-    //   // add logged user's configured read relays
-    //   // nostr!
-    //   //     .activeRelays()
-    //   //     .where((relay) => relay.access != WriteAccess.writeOnly)
-    //   //     .forEach((relay) {
-    //   //   followsNostr!.addRelay(relay, connect: true);
-    //   // });
-    //   reloadingFollowNostr = false;
-    //   setState(() {
-    //     loadingGossipRelays = false;
-    //   });
-    //   followEventProvider.doQuery();
-    // });
+  Future<void> pickGossipRelaysPerPubkey() async {
+    EnumObj? result = await EnumSelectorComponent.show(context, [
+      for (var i = 1; i <= 10; i++) EnumObj(i, "$i"),
+    ]);
+    if (result == null || result.value == settingProvider.gossipRelaysPerPubkey) {
+      return;
+    }
+    settingProvider.gossipRelaysPerPubkey = result.value;
+    relayUsage.coverage = result.value;
+    // pick the relays of everybody anew, and move the feed to them
+    relayUsage.recalculate();
+    // subscribes from the newest post loaded, so nothing is lost
+    followEventProvider?.startSubscriptions();
+    EasyLoading.showToast("Reading each person from ${result.value} relays");
   }
+
 }

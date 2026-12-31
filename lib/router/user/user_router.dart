@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../ui/metadata_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_list_view/flutter_list_view.dart';
 import 'package:ndk/ndk.dart';
@@ -9,7 +10,6 @@ import 'package:yana/provider/filter_provider.dart';
 import '../../main.dart';
 import '../../models/event_mem_box.dart';
 import '../../nostr/event_kind.dart' as kind;
-import '../../nostr/nip19/nip19.dart' hide Nip19;
 import '../../provider/metadata_provider.dart';
 import '../../provider/setting_provider.dart';
 import '../../ui/appbar4stack.dart';
@@ -129,10 +129,9 @@ class _UserRouter extends CustState<UserRouter>
     var themeData = Theme.of(context);
     var cardColor = themeData.cardColor;
 
-    return FutureBuilder<Metadata?>(
-        future: metadataProvider.getMetadata(pubkey!),
-        builder: (context, snapshot) {
-          var metadata = snapshot.data;
+    return MetadataBuilder(
+        pubkey: pubkey!,
+        builder: (context, metadata) {
           Color? appbarBackgroundColor = Colors.transparent;
           if (showAppbarBG) {
             appbarBackgroundColor = Colors.white.withOpacity(0.5);
@@ -331,9 +330,6 @@ class _UserRouter extends CustState<UserRouter>
           }
         }
 
-        if (myInboxRelaySet == null || myOutboxRelaySet == null) {
-          return;
-        }
         preQuery();
 
         var filter = Filter(
@@ -342,14 +338,9 @@ class _UserRouter extends CustState<UserRouter>
           authors: [pubkey!],
           limit: queryLimit,
         );
-        RelaySet relaySet = myInboxRelaySet!;
-        if (pubkey == loggedUserSigner!.getPublicKey()) {
-          relaySet = myOutboxRelaySet!;
-        } else if (feedRelaySet != null && settingProvider.gossip == 1) {
-          relaySet = feedRelaySet!;
-        }
+        // gossip reads them from the outboxes of the user
         subscription = ndk.requests.subscription(
-            name: "user-sub", filters: [filter], relaySet: relaySet);
+            name: "user-sub", filters: [filter]);
         subscription!.stream.listen((event) {
           onEvent(event,
               saveToCache: pubkey == loggedUserSigner!.getPublicKey());

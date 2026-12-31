@@ -9,9 +9,9 @@ class MediaDataCache {
     if (init) {
       return; // No need to update if already set
     }
-    var mediaData = MediaQuery.of(context);
-    size = mediaData.size;
-    padding = mediaData.padding;
+    // aspect lookups: MediaQuery.of would rebuild the caller on any change
+    size = MediaQuery.sizeOf(context);
+    padding = MediaQuery.paddingOf(context);
     init = true;
   }
 }

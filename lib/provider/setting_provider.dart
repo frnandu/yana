@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:developer';
 
 import 'package:flutter/material.dart';
+import 'package:ndk_core/config/request_defaults.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yana/models/video_autoplay_preference.dart';
@@ -28,8 +29,6 @@ AndroidOptions _getAndroidOptions() => const AndroidOptions(
 
 class SettingProvider extends ChangeNotifier {
   static SettingProvider? _settingProvider;
-  static const int DEFAULT_FOLLOWEES_RELAY_MIN_COUNT = 2;
-  static const int DEFAULT_BROADCAST_TO_INBOX_MAX_COUNT = 10;
 
   SharedPreferences? _sharedPreferences;
 
@@ -273,6 +272,11 @@ class SettingProvider extends ChangeNotifier {
 
   int? get defaultIndex => _settingData!.defaultIndex;
 
+  /// From how many relays gossip reads each person (NDK's desiredCoverage).
+  int get gossipRelaysPerPubkey =>
+      _settingData!.gossipRelaysPerPubkey ??
+      RequestDefaults.DEFAULT_BEST_RELAYS_MIN_COUNT;
+
   int? get defaultTab => _settingData!.defaultTab;
 
   bool get backgroundService => _settingData!.backgroundService ?? true;
@@ -295,18 +299,6 @@ class SettingProvider extends ChangeNotifier {
   int? get videoPreview => _settingData!.videoPreview ?? OpenStatus.OPEN;
 
   int? get imagePreview => _settingData!.imagePreview ?? OpenStatus.OPEN;
-
-  int? get gossip => _settingData!.gossip ?? OpenStatus.CLOSE;
-
-  int? get inboxForReactions =>
-      _settingData!.inboxForReactions ?? OpenStatus.CLOSE;
-
-  int get followeesRelayMinCount =>
-      _settingData!.followeesRelayMinCount ?? DEFAULT_FOLLOWEES_RELAY_MIN_COUNT;
-
-  int get broadcastToInboxMaxCount =>
-      _settingData!.broadcastToInboxMaxCount ??
-      DEFAULT_BROADCAST_TO_INBOX_MAX_COUNT;
 
   /// i18n
   String? get i18n => _settingData!.i18n;
@@ -399,6 +391,11 @@ class SettingProvider extends ChangeNotifier {
 
   set defaultIndex(int? o) {
     _settingData!.defaultIndex = o;
+    saveAndNotifyListeners();
+  }
+
+  set gossipRelaysPerPubkey(int o) {
+    _settingData!.gossipRelaysPerPubkey = o;
     saveAndNotifyListeners();
   }
 
@@ -503,26 +500,6 @@ class SettingProvider extends ChangeNotifier {
     saveAndNotifyListeners();
   }
 
-  set gossip(int? o) {
-    _settingData!.gossip = o;
-    saveAndNotifyListeners();
-  }
-
-  set inboxForReactions(int? o) {
-    _settingData!.inboxForReactions = o;
-    saveAndNotifyListeners();
-  }
-
-  set followeesRelayMinCount(int? o) {
-    _settingData!.followeesRelayMinCount = o;
-    saveAndNotifyListeners();
-  }
-
-  set broadcastToInboxMaxCount(int? o) {
-    _settingData!.broadcastToInboxMaxCount = o;
-    saveAndNotifyListeners();
-  }
-
   set translateSourceArgs(String? o) {
     _settingData!.translateSourceArgs = o;
     saveAndNotifyListeners();
@@ -594,18 +571,13 @@ class SettingData {
 
   int? defaultIndex;
 
+  int? gossipRelaysPerPubkey;
+
   int? defaultTab;
 
   int? linkPreview;
 
   int? videoPreview;
-
-  int? gossip;
-
-  int? inboxForReactions;
-
-  int? followeesRelayMinCount;
-  int? broadcastToInboxMaxCount;
 
   String? network;
   String? currency;
@@ -662,6 +634,7 @@ class SettingData {
     // this.privateKeyMap,
     this.lockOpen = OpenStatus.CLOSE,
     this.defaultIndex,
+    this.gossipRelaysPerPubkey,
     this.defaultTab,
     this.linkPreview,
     this.videoPreview,
@@ -672,11 +645,6 @@ class SettingData {
     this.notificationsZaps,
     this.imageService,
     this.imagePreview,
-    this.gossip,
-    this.followeesRelayMinCount =
-        SettingProvider.DEFAULT_FOLLOWEES_RELAY_MIN_COUNT,
-    this.broadcastToInboxMaxCount =
-        SettingProvider.DEFAULT_BROADCAST_TO_INBOX_MAX_COUNT,
     this.i18n,
     this.i18nCC,
     this.imgCompress = 50,
@@ -710,6 +678,9 @@ class SettingData {
     notificationsReposts = json['notificationsReposts'];
     notificationsZaps = json['notificationsZaps'];
     defaultIndex = json['defaultIndex'];
+    // stored under the key of the former "min relays per followee" setting,
+    // which meant the same, so its value carries over
+    gossipRelaysPerPubkey = json['followeesRelayMinCount'];
     defaultTab = json['defaultTab'];
     linkPreview = json['linkPreview'];
     videoPreview = json['videoPreview'];
@@ -728,28 +699,6 @@ class SettingData {
       currency = json['currency'];
     } else {
       currency = "usd";
-    }
-    if (json['gossip'] != null) {
-      gossip = json['gossip'];
-    } else {
-      gossip = 0;
-    }
-    if (json['inboxForReactions'] != null) {
-      inboxForReactions = json['inboxForReactions'];
-    } else {
-      inboxForReactions = 0;
-    }
-    if (json['followeesRelayMinCount'] != null) {
-      followeesRelayMinCount = json['followeesRelayMinCount'];
-    } else {
-      followeesRelayMinCount =
-          SettingProvider.DEFAULT_FOLLOWEES_RELAY_MIN_COUNT;
-    }
-    if (json['broadcastToInboxMaxCount'] != null) {
-      broadcastToInboxMaxCount = json['broadcastToInboxMaxCount'];
-    } else {
-      broadcastToInboxMaxCount =
-          SettingProvider.DEFAULT_BROADCAST_TO_INBOX_MAX_COUNT;
     }
     if (json['themeStyle'] != null) {
       themeStyle = json['themeStyle'];
@@ -786,6 +735,7 @@ class SettingData {
     // data['encryptPrivateKeyMap'] = this.encryptPrivateKeyMap;
     data['lockOpen'] = this.lockOpen;
     data['defaultIndex'] = this.defaultIndex;
+    data['followeesRelayMinCount'] = this.gossipRelaysPerPubkey;
     data['defaultTab'] = this.defaultTab;
     data['linkPreview'] = this.linkPreview;
     data['videoPreview'] = this.videoPreview;
@@ -798,10 +748,6 @@ class SettingData {
     data['imagePreview'] = this.imagePreview;
     data['i18n'] = this.i18n;
     data['i18nCC'] = this.i18nCC;
-    data['gossip'] = this.gossip;
-    data['inboxForReactions'] = this.inboxForReactions;
-    data['followeesRelayMinCount'] = this.followeesRelayMinCount;
-    data['broadcastToInboxMaxCount'] = this.broadcastToInboxMaxCount;
     data['imgCompress'] = this.imgCompress;
     data['themeStyle'] = this.themeStyle;
     data['themeColor'] = this.themeColor;

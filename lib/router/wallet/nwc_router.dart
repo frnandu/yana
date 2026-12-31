@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:yana/main.dart';
 import 'package:yana/provider/nwc_provider.dart';
-import 'package:yana/config/app_features.dart';
 import 'package:yana/utils/router_path.dart';
 
 import '../../ui/button.dart';
@@ -70,8 +69,8 @@ class _NwcRouter extends State<NwcRouter> {
           )),
       actions: [barOptions()],
     );
-    var scanArea = (MediaQuery.of(context).size.width < 400 ||
-            MediaQuery.of(context).size.height < 400)
+    var scanArea = (MediaQuery.sizeOf(context).width < 400 ||
+            MediaQuery.sizeOf(context).height < 400)
         ? 150.0
         : 350.0;
 

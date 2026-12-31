@@ -178,7 +178,7 @@ class _CommunityDetailRouter extends CustState<CommunityDetailRouter>
     ], limit: 100);
 
     subscription = ndk.requests
-        .subscription(filters: [filter], relaySet: myInboxRelaySet!);
+        .subscription(filters: [filter], hintedRelays: myReadRelayHints);
     subscription!.stream.listen((event) {
       onEvent(event);
     });

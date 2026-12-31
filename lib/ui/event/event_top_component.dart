@@ -1,9 +1,9 @@
 import 'dart:convert';
 
+import '../circle_network_image.dart';
+import '../metadata_builder.dart';
 import 'package:assorted_layout_widgets/assorted_layout_widgets.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:ndk_core/data_layer/models/nip_01_event_model.dart';
-import 'package:ndk_core/domain_layer/entities/relay.dart';
 import 'package:ndk_core/domain_layer/entities/relay_connectivity.dart';
 import 'package:ndk/entities.dart';
 import 'package:flutter/material.dart';
@@ -17,13 +17,13 @@ import 'package:go_router/go_router.dart';
 import 'package:yana/utils/string_util.dart';
 
 import '../../main.dart';
-import '../../provider/metadata_provider.dart';
 import '../../provider/relay_info_cache.dart';
 import '../../utils/base.dart';
 import '../../utils/base_consts.dart';
 import '../../utils/hash_util.dart';
 import '../enum_selector_component.dart';
 import '../user_pic_component.dart';
+import 'package:yana/nostr/relay_connections.dart';
 
 class EventTopComponent extends StatefulWidget {
   Nip01Event event;
@@ -54,8 +54,13 @@ class _EventTopComponent extends State<EventTopComponent> {
 
   @override
   Widget build(BuildContext context) {
-    // rebuild when relay icons (NIP-11 info) arrive
-    context.watch<RelayInfoCache>();
+    // rebuild when the icon of one of this event's relays arrives, not when
+    // any relay info arrives (that rebuilt every visible note)
+    context.select<RelayInfoCache, String>(
+      (cache) => [
+        for (var source in widget.event.sources) cache.peek(source)?.icon ?? '',
+      ].join('\n'),
+    );
     var themeData = Theme.of(context);
     var smallTextSize = themeData.textTheme.bodySmall!.fontSize;
 
@@ -98,10 +103,9 @@ class _EventTopComponent extends State<EventTopComponent> {
       distance = 3;
     }
 
-    return FutureBuilder<Metadata?>(
-        future: metadataProvider.getMetadata(pubkey),
-        builder: (context, snapshot) {
-          var metadata = snapshot.data;
+    return MetadataBuilder(
+        pubkey: pubkey,
+        builder: (context, metadata) {
           var themeData = Theme.of(context);
 
           Widget? imageWidget = UserPicComponent(
@@ -197,8 +201,8 @@ class _EventTopComponent extends State<EventTopComponent> {
   }
 
   RelayConnectivity? _connectivityFor(String source) {
-    return ndk.relays.getRelayConnectivity(source) ??
-        ndk.relays.getRelayConnectivity(cleanRelayUrl(source) ?? source);
+    return RelayConnections.of(source) ??
+        RelayConnections.of(cleanRelayUrl(source) ?? source);
   }
 
   Container? getRelayIcon(String relayUrl, double size) {
@@ -216,20 +220,10 @@ class _EventTopComponent extends State<EventTopComponent> {
       }
       try {
         return Container(
-            // padding: const EdgeInsets.all(5),
-            clipBehavior: Clip.hardEdge,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: CachedNetworkImage(
-              imageUrl: iconUrl,
-              width: size,
-              height: size,
-              fit: BoxFit.cover,
-              placeholder: (context, url) => const CircularProgressIndicator(),
-              errorWidget: (context, url, error) => CachedNetworkImage(
-                  imageUrl: StringUtil.robohash(HashUtil.md5(relayUrl))),
-              cacheManager: localCacheManager,
+            child: CircleNetworkImage(
+              url: iconUrl,
+              size: size,
+              color: const Color(0x00000000),
             ));
       } catch (e) {
         print(e);

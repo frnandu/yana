@@ -1,4 +1,3 @@
-import 'package:flutter_list_view/flutter_list_view.dart';
 import 'package:ndk_core/domain_layer/entities/read_write_marker.dart';
 import 'package:ndk_core/domain_layer/entities/relay.dart';
 import 'package:ndk/domain_layer/entities/user_relay_list.dart';
@@ -21,6 +20,8 @@ import '../../utils/base.dart';
 import '../../utils/router_path.dart';
 import '../user/search_relay_component.dart';
 import 'relays_item_component.dart';
+import '../user/followed_router.dart';
+import 'package:yana/nostr/relay_connections.dart';
 
 class RelaysRouter extends StatefulWidget {
   const RelaysRouter({super.key});
@@ -128,80 +129,19 @@ class _RelaysRouter extends CustState<RelaysRouter> with WhenStopFunction {
                     //   print(e);
                     // }
 
-                    await ndk.relays.reconnectRelays(userRelayList!.urls);
+                    await RelayConnections.reconnect(userRelayList!.urls);
 
                     // await ndk.relays.reconnectRelays(userRelayList!.urls);
                     setState(() {});
                   },
                   child: userRelayList == null
                       ? Container()
-                      : FlutterListView(
-                          delegate: FlutterListViewDelegate(
-                          (BuildContext context, int index) {
-                            int total = userRelayList!.relays.length;
-                            if (index == total && loggedUserSigner!.canSign()) {
-                              return Column(children: [
-                                TextField(
-                                  controller: controller,
-                                  onEditingComplete: onEditingComplete,
-                                  decoration: InputDecoration(
-                                    prefixIcon: const Icon(Icons.lan),
-                                    hintText: "start typing relay name or URL",
-                                    suffixIcon:
-                                        cleanRelayUrl(controller.text) != null
-                                            ? IconButton(
-                                                icon: const Icon(Icons.add),
-                                                onPressed: () async {
-                                                  addRelay(controller.text);
-                                                },
-                                              )
-                                            : null,
-                                  ),
-                                ),
-                                searchResults.isNotEmpty
-                                    ? SizedBox(
-                                        height: 300,
-                                        child: ListView.builder(
-                                            physics:
-                                                const BouncingScrollPhysics(),
-                                            shrinkWrap: true,
-                                            itemBuilder: (context, index) {
-                                              return SearchRelayItemComponent(
-                                                url: searchResults[index],
-                                                width: 400,
-                                                onTap: (url) {
-                                                  addRelay(url);
-                                                  //replaceMentionUser(metadata.pubKey);
-                                                },
-                                              );
-                                            },
-                                            itemCount: searchResults.length))
-                                    : Container()
-                              ]);
-                            }
-
-                            var url = userRelayList!.urls.toList()[index];
-                            ReadWriteMarker? marker =
-                                userRelayList!.relays[url]!;
-                            return ndk.relays.getRelayConnectivity(url) != null
-                                ? RelaysItemComponent(
-                                    url: url,
-                                    relay:
-                                        ndk.relays.getRelayConnectivity(url)!,
-                                    marker: marker,
-                                    showConnection: true,
-                                    showStats: true,
-                                    onRemove: () async {
-                                      await loadRelayInfos();
-                                    },
-                                  )
-                                : Container();
-                          },
-                          childCount: (userRelayList != null
-                                  ? userRelayList!.relays.length
-                                  : 0) +
-                              (loggedUserSigner!.canSign() ? 1 : 0),
-                        )))),
+                      : ListView(
+                          children: [
+                            ..._myRelays(context),
+                            ..._usedRelays(context),
+                          ],
+                        ))),
         ),
         // loggedUserSigner!.canSign()
         //     ? TextField(
@@ -220,6 +160,139 @@ class _RelaysRouter extends CustState<RelaysRouter> with WhenStopFunction {
         //     : Container(),
       ]),
     );
+  }
+
+  Widget _sectionTitle(BuildContext context, String title, String subtitle) {
+    var themeData = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.only(
+        left: Base.BASE_PADDING,
+        right: Base.BASE_PADDING,
+        top: Base.BASE_PADDING,
+        bottom: Base.BASE_PADDING_HALF,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title,
+              style: TextStyle(
+                  color: themeData.colorScheme.primary,
+                  fontWeight: FontWeight.bold)),
+          Text(subtitle,
+              style: TextStyle(
+                  color: themeData.disabledColor,
+                  fontSize: themeData.textTheme.labelSmall!.fontSize)),
+        ],
+      ),
+    );
+  }
+
+  /// The relays of the NIP-65 list of the logged in user, with their read and
+  /// write markers, and the field to add one.
+  List<Widget> _myRelays(BuildContext context) {
+    return [
+      _sectionTitle(context, "My relays",
+          "Your relay list: where you read (inbox) and publish (outbox)"),
+      for (final MapEntry(key: url, value: marker)
+          in userRelayList!.relays.entries)
+        RelaysItemComponent(
+          url: url,
+          relay: RelayConnections.of(url),
+          marker: marker,
+          showConnection: true,
+          showStats: true,
+          onRemove: () async {
+            await loadRelayInfos();
+          },
+        ),
+      if (loggedUserSigner!.canSign()) ...[
+        TextField(
+          controller: controller,
+          onEditingComplete: onEditingComplete,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.lan),
+            hintText: "start typing relay name or URL",
+            suffixIcon: cleanRelayUrl(controller.text) != null
+                ? IconButton(
+                    icon: const Icon(Icons.add),
+                    onPressed: () async {
+                      addRelay(controller.text);
+                    },
+                  )
+                : null,
+          ),
+        ),
+        if (searchResults.isNotEmpty)
+          SizedBox(
+              height: 300,
+              child: ListView.builder(
+                  physics: const BouncingScrollPhysics(),
+                  shrinkWrap: true,
+                  itemBuilder: (context, index) {
+                    return SearchRelayItemComponent(
+                      url: searchResults[index],
+                      width: 400,
+                      onTap: (url) {
+                        addRelay(url);
+                      },
+                    );
+                  },
+                  itemCount: searchResults.length)),
+      ],
+    ];
+  }
+
+  /// The relays connected now and the ones gossip reads people from, with how
+  /// many people each is used for.
+  List<Widget> _usedRelays(BuildContext context) {
+    var themeData = Theme.of(context);
+    final used = relayProvider.usedRelays();
+    final connected = used.where((e) => RelayConnections.isConnected(e.key));
+    return [
+      _sectionTitle(
+          context,
+          // connected/in use, as in the menu
+          "Relays in use ${connected.length}/${used.length}",
+          "Picked by the outbox model to read the people you follow and "
+              "everyone else you look at"),
+      for (final MapEntry(key: url, value: pubkeys) in used)
+        RelaysItemComponent(
+          url: url,
+          relay: RelayConnections.of(url),
+          showConnection: true,
+          showStats: true,
+          trailing: pubkeys.isEmpty
+              ? null
+              : GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    context.push(RouterPath.FOLLOWED,
+                        extra: FollowedRouterArgs(
+                            pubkeys: pubkeys.toList(),
+                            title:
+                                "${pubkeys.length} ${pubkeys.length == 1 ? "person" : "people"} on ${url.replaceAll("wss://", "")}"));
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: Base.BASE_PADDING_HALF, vertical: 4),
+                    margin: const EdgeInsets.only(right: Base.BASE_PADDING_HALF),
+                    decoration: BoxDecoration(
+                      color: themeData.colorScheme.primary.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.people_outline,
+                          size: 16, color: themeData.colorScheme.primary),
+                      const SizedBox(width: 4),
+                      Text("${pubkeys.length}",
+                          style: TextStyle(
+                              color: themeData.colorScheme.primary,
+                              fontWeight: FontWeight.bold)),
+                    ]),
+                  ),
+                ),
+        ),
+    ];
   }
 
   void onEditingComplete() async {

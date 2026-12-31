@@ -1,11 +1,9 @@
 import 'package:ndk/entities.dart';
+import 'metadata_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:yana/nostr/nip19/nip19.dart';
-import 'package:yana/provider/metadata_provider.dart';
 import 'package:yana/utils/string_util.dart';
-import 'package:provider/provider.dart';
 
-import '../main.dart';
 
 class SimpleNameComponent extends StatefulWidget {
   static String getSimpleName(String pubkey, Metadata? metadata) {
@@ -42,10 +40,9 @@ class SimpleNameComponent extends StatefulWidget {
 class _SimpleNameComponent extends State<SimpleNameComponent> {
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Metadata?>(
-        future: metadataProvider.getMetadata(widget.pubkey),
-        builder: (context, snapshot) {
-          var metadata = snapshot.data;
+    return MetadataBuilder(
+        pubkey: widget.pubkey,
+        builder: (context, metadata) {
           var name = SimpleNameComponent.getSimpleName(widget.pubkey, metadata);
           return Text(
             name,

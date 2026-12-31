@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:yana/main.dart';
+import 'package:yana/utils/image_decode_size.dart';
 import 'package:yana/utils/string_util.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 
@@ -21,6 +24,9 @@ class ContentYoutubeComponent extends StatefulWidget {
 class _ContentYoutubeComponentState extends State<ContentYoutubeComponent> {
   YoutubePlayerController? _controller;
 
+  /// Video id, when the link is a YouTube video this platform can play.
+  String? _videoId;
+
   /// youtube_player_flutter only supports Android, iOS, macOS and web.
   static bool get _playerSupported =>
       kIsWeb ||
@@ -31,7 +37,7 @@ class _ContentYoutubeComponentState extends State<ContentYoutubeComponent> {
   @override
   void initState() {
     super.initState();
-    _createController();
+    _videoId = _parseVideoId();
   }
 
   @override
@@ -40,18 +46,26 @@ class _ContentYoutubeComponentState extends State<ContentYoutubeComponent> {
     if (oldWidget.link != widget.link) {
       _controller?.close();
       _controller = null;
-      _createController();
+      _videoId = _parseVideoId();
     }
   }
 
-  void _createController() {
-    if (!_playerSupported) return;
+  String? _parseVideoId() {
+    if (!_playerSupported) return null;
     var videoId = YoutubePlayerController.convertUrlToId(widget.link);
-    if (StringUtil.isBlank(videoId)) return;
-    _controller = YoutubePlayerController.fromVideoId(
-      videoId: videoId!,
-      autoPlay: false,
-    );
+    return StringUtil.isBlank(videoId) ? null : videoId;
+  }
+
+  /// The player is a WebView: creating one per YouTube link while the feed
+  /// scrolls is very expensive, so the feed shows the thumbnail and the
+  /// player is created only when the user taps it.
+  void _play() {
+    setState(() {
+      _controller = YoutubePlayerController.fromVideoId(
+        videoId: _videoId!,
+        autoPlay: true,
+      );
+    });
   }
 
   @override
@@ -62,12 +76,54 @@ class _ContentYoutubeComponentState extends State<ContentYoutubeComponent> {
 
   @override
   Widget build(BuildContext context) {
-    final controller = _controller;
-    if (controller == null) {
+    final videoId = _videoId;
+    if (videoId == null) {
       return ContentLinkPreComponent(
         link: widget.link,
       );
     }
-    return YoutubePlayer(controller: controller);
+    final controller = _controller;
+    if (controller != null) {
+      return YoutubePlayer(controller: controller);
+    }
+    return GestureDetector(
+      onTap: _play,
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const ColoredBox(color: Colors.black),
+            CachedNetworkImage(
+              imageUrl: 'https://i.ytimg.com/vi/$videoId/hqdefault.jpg',
+              fit: BoxFit.cover,
+              memCacheWidth: decodeWidth(context),
+              cacheManager: localCacheManager,
+              placeholder: (context, url) => const SizedBox.shrink(),
+              errorWidget: (context, url, error) => const SizedBox.shrink(),
+            ),
+            const Center(child: _PlayButton()),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PlayButton extends StatelessWidget {
+  const _PlayButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const DecoratedBox(
+      decoration: BoxDecoration(
+        color: Color(0xCC000000),
+        shape: BoxShape.circle,
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(12),
+        child: Icon(Icons.play_arrow, color: Colors.white, size: 40),
+      ),
+    );
   }
 }

@@ -15,6 +15,7 @@ import '../../i18n/i18n.dart';
 import '../../nostr/relay_metadata.dart';
 import '../../ui/confirm_dialog.dart';
 import '../../utils/base.dart';
+import 'package:yana/nostr/relay_connections.dart';
 
 class RelaySetRouter extends StatefulWidget {
   const RelaySetRouter({super.key});
@@ -170,7 +171,7 @@ class _RelaySetRouter extends State<RelaySetRouter>
                         maskType: EasyLoadingMaskType.black,
                         dismissOnTap: true);
                     relaySet = await ndk.lists.broadcastRemoveNip51SetRelay(
-                        url, relaySet!.name, myOutboxRelaySet!.urls,
+                        url, relaySet!.name, null,
                         defaultRelaysIfEmpty: relaySet!.allRelays);
                     relayProvider.notifyListeners();
                     EasyLoading.dismiss();
@@ -205,16 +206,16 @@ class _RelaySetRouter extends State<RelaySetRouter>
   }
 
   int compareRelays(RelayMetadata r1, RelayMetadata r2) {
-    Relay? relay1 = ndk.relays.getRelayConnectivity(r1.url!)!.relay;
-    Relay? relay2 = ndk.relays.getRelayConnectivity(r2.url!)!.relay;
+    Relay? relay1 = RelayConnections.of(r1.url!)?.relay;
+    Relay? relay2 = RelayConnections.of(r2.url!)?.relay;
     if (relay1 == null) {
       return 1;
     }
     if (relay2 == null) {
       return -1;
     }
-    bool a1 = ndk.relays.isRelayConnected(r1.url!);
-    bool a2 = ndk.relays.isRelayConnected(r2.url!);
+    bool a1 = RelayConnections.isConnected(r1.url!);
+    bool a2 = RelayConnections.isConnected(r2.url!);
     if (a1) {
       return a2 ? (r2.count != null ? r2.count!.compareTo(r1.count!) : 0) : -1;
     }
@@ -249,7 +250,7 @@ class _RelaySetRouter extends State<RelaySetRouter>
           maskType: EasyLoadingMaskType.black,
           dismissOnTap: true);
       relaySet = await ndk.lists.broadcastAddNip51SetRelay(
-          url, relaySet!.name, myOutboxRelaySet!.urls,
+          url, relaySet!.name, null,
           private: false);
       relayProvider.notifyListeners();
       EasyLoading.dismiss();

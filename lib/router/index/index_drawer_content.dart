@@ -42,7 +42,7 @@ class _IndexDrawerContentComponnent extends State<IndexDrawerContentComponent> {
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.9,
+          maxWidth: MediaQuery.sizeOf(context).width * 0.9,
         ),
         child: Column(
           children: [
@@ -222,7 +222,7 @@ class _IndexDrawerContentComponnent extends State<IndexDrawerContentComponent> {
                         label: s.Relays,
                         trailing: Selector<RelayProvider, String>(
                           selector: (context, provider) =>
-                              provider.relayNumStr(),
+                              provider.relayCountStr(),
                           builder: (context, relayNum, child) => Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 4),

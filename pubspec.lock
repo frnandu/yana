@@ -633,14 +633,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.1"
-  flat_buffers:
-    dependency: transitive
-    description:
-      name: flat_buffers
-      sha256: "7c1de2d6eb5f3e61e5c50040841109f509deaaf2b12ec0d57b92456d9ea50345"
-      url: "https://pub.dev"
-    source: hosted
-    version: "25.9.23"
   flick_video_player:
     dependency: "direct main"
     description:
@@ -1393,17 +1385,35 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/ndk"
-      ref: f6ba4c07152ed08265ff6c66bb5574dac5bf56c6
-      resolved-ref: f6ba4c07152ed08265ff6c66bb5574dac5bf56c6
+      ref: "feat/gossip-routing"
+      resolved-ref: "3b2b3990afa14136519aadedb02ba2386cbbea23"
       url: "https://github.com/relaystr/ndk.git"
     source: git
     version: "0.11.0-dev.3"
+  ndk_blossom:
+    dependency: "direct main"
+    description:
+      path: "packages/ndk_blossom"
+      ref: "feat/gossip-routing"
+      resolved-ref: "3b2b3990afa14136519aadedb02ba2386cbbea23"
+      url: "https://github.com/relaystr/ndk.git"
+    source: git
+    version: "0.1.0-dev.0"
+  ndk_cashu:
+    dependency: "direct overridden"
+    description:
+      path: "packages/ndk_cashu"
+      ref: "feat/gossip-routing"
+      resolved-ref: "3b2b3990afa14136519aadedb02ba2386cbbea23"
+      url: "https://github.com/relaystr/ndk.git"
+    source: git
+    version: "0.1.0-dev.0"
   ndk_core:
     dependency: "direct main"
     description:
       path: "packages/ndk_core"
-      ref: f6ba4c07152ed08265ff6c66bb5574dac5bf56c6
-      resolved-ref: f6ba4c07152ed08265ff6c66bb5574dac5bf56c6
+      ref: "feat/gossip-routing"
+      resolved-ref: "3b2b3990afa14136519aadedb02ba2386cbbea23"
       url: "https://github.com/relaystr/ndk.git"
     source: git
     version: "0.1.0"
@@ -1411,8 +1421,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/ndk_flutter"
-      ref: f6ba4c07152ed08265ff6c66bb5574dac5bf56c6
-      resolved-ref: f6ba4c07152ed08265ff6c66bb5574dac5bf56c6
+      ref: "feat/gossip-routing"
+      resolved-ref: "3b2b3990afa14136519aadedb02ba2386cbbea23"
       url: "https://github.com/relaystr/ndk.git"
     source: git
     version: "0.10.3-dev.3"
@@ -1420,8 +1430,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/objectbox"
-      ref: f6ba4c07152ed08265ff6c66bb5574dac5bf56c6
-      resolved-ref: f6ba4c07152ed08265ff6c66bb5574dac5bf56c6
+      ref: "feat/gossip-routing"
+      resolved-ref: "3b2b3990afa14136519aadedb02ba2386cbbea23"
       url: "https://github.com/relaystr/ndk.git"
     source: git
     version: "0.3.1-dev.2"
@@ -1453,18 +1463,18 @@ packages:
     dependency: transitive
     description:
       name: objectbox
-      sha256: "979f781e4633d8ea7d5ba762b1c4fc8f76f5d0768b8c216ee6e875e837b05976"
+      sha256: c80256a590cf3d3285b50f0ece22e0c68c0f5244785b855018bea22e26d1174d
       url: "https://pub.dev"
     source: hosted
-    version: "6.0.0-rc.1"
+    version: "6.0.0-rc.2"
   objectbox_flutter_libs:
     dependency: transitive
     description:
       name: objectbox_flutter_libs
-      sha256: "44ba2f9fc483de17f94472613eca500e1efdb3aa848af1cbdf772cc735c21985"
+      sha256: c9c6209040e194cc499c85ef4c2c2c9b1826d9d702e8d1f04824acb52b625324
       url: "https://pub.dev"
     source: hosted
-    version: "6.0.0-rc.1"
+    version: "6.0.0-rc.2"
   objective_c:
     dependency: transitive
     description:

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../globals/events/globals_events_router.dart';
 import 'follow_posts_and_replies_router.dart';
 import 'follow_posts_router.dart';
 
@@ -25,7 +24,6 @@ class _FollowIndexRouter extends State<FollowIndexRouter> {
         children: [
           FollowPostsRouter(),
           FollowPostsAndRepliesRouter(),
-          GlobalsEventsRouter(),
         ],
       ),
     );

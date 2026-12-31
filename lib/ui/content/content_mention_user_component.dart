@@ -1,9 +1,6 @@
-import 'package:ndk/entities.dart';
+import '../metadata_builder.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
-import '../../main.dart';
-import '../../provider/metadata_provider.dart';
 import '../../utils/router_path.dart';
 import 'package:go_router/go_router.dart';
 import '../simple_name_component.dart';
@@ -24,10 +21,9 @@ class ContentMentionUserComponent extends StatefulWidget {
 class _ContentMentionUserComponent extends State<ContentMentionUserComponent> {
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Metadata?>(
-        future: metadataProvider.getMetadata(widget._pubkey),
-        builder: (context, snapshot) {
-          var metadata = snapshot.data;
+    return MetadataBuilder(
+        pubkey: widget._pubkey,
+        builder: (context, metadata) {
           String name =
               SimpleNameComponent.getSimpleName(widget._pubkey, metadata);
 

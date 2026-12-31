@@ -17,6 +17,7 @@ import '../../i18n/i18n.dart';
 import '../../nostr/relay_metadata.dart';
 import '../../ui/confirm_dialog.dart';
 import '../../utils/base.dart';
+import 'package:yana/nostr/relay_connections.dart';
 
 class RelayListRouter extends StatefulWidget {
   const RelayListRouter({super.key});
@@ -185,13 +186,15 @@ class _RelayListRouter extends State<RelayListRouter>
                         maskType: EasyLoadingMaskType.black,
                         dismissOnTap: true);
                     relayList = await ndk.lists.broadcastRemoveNip51Relay(
-                        relayList!.kind, url, myOutboxRelaySet!.urls,
+                        relayList!.kind, url, null,
                         defaultRelaysIfEmpty: relayList!.allRelays);
                     if (relayList!.kind == Nip51List.kSearchRelays) {
                       searchRelays = relayList!.allRelays;
                     } else if (relayList!.kind == Nip51List.kBlockedRelays) {
-                      ndk.relays.globalState.blockedRelays =
-                          relayList!.allRelays.toSet();
+                      // in place: the pipelines hold this set
+                      ndk.relays.globalState.blockedRelays
+                        ..clear()
+                        ..addAll(relayList!.allRelays);
                     }
                     relayProvider.notifyListeners();
                     EasyLoading.dismiss();
@@ -227,16 +230,16 @@ class _RelayListRouter extends State<RelayListRouter>
   }
 
   int compareRelays(RelayMetadata r1, RelayMetadata r2) {
-    Relay? relay1 = ndk.relays.getRelayConnectivity(r1.url!)!.relay;
-    Relay? relay2 = ndk.relays.getRelayConnectivity(r2.url!)!.relay;
+    Relay? relay1 = RelayConnections.of(r1.url!)?.relay;
+    Relay? relay2 = RelayConnections.of(r2.url!)?.relay;
     if (relay1 == null) {
       return 1;
     }
     if (relay2 == null) {
       return -1;
     }
-    bool a1 = ndk.relays.isRelayConnected(r1.url!);
-    bool a2 = ndk.relays.isRelayConnected(r2.url!);
+    bool a1 = RelayConnections.isConnected(r1.url!);
+    bool a2 = RelayConnections.isConnected(r2.url!);
     if (a1) {
       return a2 ? (r2.count != null ? r2.count!.compareTo(r1.count!) : 0) : -1;
     }
@@ -271,13 +274,16 @@ class _RelayListRouter extends State<RelayListRouter>
           maskType: EasyLoadingMaskType.black,
           dismissOnTap: true);
       relayList = await ndk.lists.broadcastAddNip51ListRelay(
-          relayList!.kind, url, myOutboxRelaySet!.urls,
+          relayList!.kind, url, null,
           private: private);
       if (relayList!.kind == Nip51List.kSearchRelays) {
         searchRelays = relayList!.allRelays!;
-        await ndk.relays.reconnectRelays(searchRelays);
+        await RelayConnections.preconnect(searchRelays);
       } else if (relayList!.kind == Nip51List.kBlockedRelays) {
-        ndk.relays.globalState.blockedRelays = relayList!.allRelays.toSet();
+        // in place: the pipelines hold this set
+        ndk.relays.globalState.blockedRelays
+          ..clear()
+          ..addAll(relayList!.allRelays);
       }
       relayProvider.notifyListeners();
       EasyLoading.dismiss();

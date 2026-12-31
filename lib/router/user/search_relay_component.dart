@@ -7,6 +7,7 @@ import '../../utils/base.dart';
 import '../../utils/string_util.dart';
 import '../../utils/when_stop_function.dart';
 import '../relays/relays_item_component.dart';
+import 'package:yana/nostr/relay_connections.dart';
 
 class SearchRelayComponent extends StatefulWidget {
   @override
@@ -130,7 +131,7 @@ class SearchRelayItemComponent extends StatelessWidget {
     //     displayName = nip19Name;
     //   }
     // }
-    RelayConnectivity? relay =ndk.relays.getRelayConnectivity(url);
+    RelayConnectivity? relay =RelayConnections.of(url);
 
     // Widget main = Container(
     //   width: width,

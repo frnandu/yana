@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../utils/image_decode_size.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:ndk_core/shared/nips/nip01/helpers.dart';
 
@@ -85,6 +86,7 @@ class ImagesTileView extends StatelessWidget {
             CachedNetworkImage(
               imageUrl: images[index],
               fit: BoxFit.fitWidth,
+              memCacheWidth: decodeWidth(context),
               placeholder: (context, url) => _imageLoading(),
               errorWidget: (context, url, error) => const Icon(Icons.error),
             ),

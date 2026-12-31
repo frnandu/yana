@@ -459,7 +459,7 @@ mixin EditorMixin {
     }
   }
 
-  Future<Nip01Event?> doDocumentSave({List<String>? broadcastRelays}) async {
+  Future<Nip01Event?> doDocumentSave() async {
     var context = getContext();
     // dm pubkey
     var pubkey = getPubkey();
@@ -644,8 +644,10 @@ mixin EditorMixin {
     }
     // TODO what about more people that might take part in the thread conversation?
 
-    Iterable<String> urlsToBroadcast = broadcastRelays??await broadcastUrls(null);
-    await ndk.relays.reconnectRelays(urlsToBroadcast);
+    // Public events are routed by gossip (author's outboxes, inboxes of those
+    // mentioned); private ones are left out of it and need relays of their own.
+    final List<String>? urlsToBroadcast =
+        event.kind == kind.EventKind.DIRECT_MESSAGE ? await myOutboxesAndInboxesOf(pubkey) : null;
 
     NdkBroadcastResponse response = ndk.broadcast.broadcast(nostrEvent: event, specificRelays: urlsToBroadcast);
     await response.broadcastDoneFuture;

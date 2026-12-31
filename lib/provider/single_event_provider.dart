@@ -34,7 +34,7 @@ class SingleEventProvider extends ChangeNotifier with LaterFunction {
         name:"single-event",
         timeout: const Duration(seconds: 2),
         filters: [Filter(ids: [id])],
-        explicitRelays: myInboxRelaySet?.urls
+        hintedRelays: myReadRelayHints
     );
     response.stream.listen((event) {
       var oldEvent = _eventsMap[event.id];

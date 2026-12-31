@@ -17,7 +17,7 @@ class PlatformUtil {
       deviceInfo = await deviceInfoPlus.deviceInfo;
     }
 
-    var size = MediaQuery.of(context).size;
+    var size = MediaQuery.sizeOf(context);
     if (!isWeb() &&
         Platform.isIOS &&
         deviceInfo != null &&

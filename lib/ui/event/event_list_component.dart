@@ -8,7 +8,6 @@ import 'package:yana/utils/string_util.dart';
 
 import '../../nostr/event_kind.dart' as kind;
 import '../../nostr/event_relation.dart';
-import '../../nostr/nip19/nip19.dart';
 import '../../nostr/nip57/zap_num_util.dart';
 import '../../utils/number_format_util.dart';
 import '../../utils/router_path.dart';
@@ -38,6 +37,7 @@ class EventListComponent extends StatefulWidget {
   bool showCommunity;
 
   EventListComponent({
+    super.key,
     required this.event,
     this.pagePubkey,
     this.jumpable = true,

@@ -60,7 +60,7 @@ class NewNotificationsProvider extends ChangeNotifier
         .query(
             name: "new-notifications",
             filters: [filter],
-            relaySet: myInboxRelaySet!)
+            hintedRelays: myReadRelayHints)
         .stream) {
       // TODO fix this since it was screwing over received events to handle (metadata mixed)
       handleEvent(event, await ndk.metadata.loadMetadata(event.pubKey));
@@ -85,13 +85,13 @@ class NewNotificationsProvider extends ChangeNotifier
               if (eventRelation.replyId != null) {
                 await for (final event in ndk.requests.query(filters: [
                   Filter(ids: [eventRelation.replyId!])
-                ], relaySet: myInboxRelaySet!).stream) {
+                ], hintedRelays: myReadRelayHints).stream) {
                   otherEvent = event;
                 }
               } else if (eventRelation.tagEList.isNotEmpty) {
                 await for (final event in ndk.requests.query(filters: [
                   Filter(ids: [eventRelation.tagEList.first!])
-                ], relaySet: myInboxRelaySet!).stream) {
+                ], hintedRelays: myReadRelayHints).stream) {
                   otherEvent = event;
                 }
               }

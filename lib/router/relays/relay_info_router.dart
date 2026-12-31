@@ -1,13 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:ndk/domain_layer/entities/metadata.dart';
+import '../../ui/metadata_builder.dart';
 import 'package:ndk_core/domain_layer/entities/connection_source.dart';
 import 'package:ndk_core/domain_layer/entities/relay.dart';
 import 'package:ndk_core/domain_layer/entities/relay_connectivity.dart';
 import 'package:ndk_core/domain_layer/entities/relay_info.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:yana/main.dart';
-import 'package:yana/provider/metadata_provider.dart';
 import 'package:yana/ui/name_component.dart';
 import 'package:go_router/go_router.dart';
 import 'package:yana/utils/base.dart';
@@ -143,10 +141,9 @@ class _RelayInfoRouter extends State<RelayInfoRouter> {
       list.add(
         RelayInfoItemComponent(
             title: "Owner",
-            child: FutureBuilder<Metadata?>(
-                future: metadataProvider.getMetadata(relayInfo!.pubKey!),
-                builder: (context, snapshot) {
-                  var metadata = snapshot.data;
+            child: MetadataBuilder(
+        pubkey: relayInfo!.pubKey!,
+        builder: (context, metadata) {
                   List<Widget> list = [];
 
                   Widget? imageWidget;

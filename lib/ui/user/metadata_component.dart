@@ -77,6 +77,7 @@ class _MetadataComponent extends State<MetadataComponent> {
                 widget._metadata!.about!,
                 null,
                 showLinkPreview: false,
+                selectable: true,
               ),
             ),
           ),

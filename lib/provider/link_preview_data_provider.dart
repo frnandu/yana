@@ -1,38 +1,64 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_chat_core/flutter_chat_core.dart' show LinkPreviewData;
-import 'package:yana/utils/string_util.dart';
+import 'dart:async';
+import 'dart:collection';
 
+import 'package:flutter/foundation.dart';
+
+import '../main.dart';
+import '../utils/link_meta.dart';
+
+/// Link preview metadata by URL, fetched off the UI isolate.
 class LinkPreviewDataProvider extends ChangeNotifier {
-  static const CACHE_LENGTH = 100;
+  static const int CACHE_LENGTH = 300;
 
-  Map<String, LinkPreviewData> _data = {};
+  /// Pages fetched at the same time; the rest wait.
+  static const int _maxConcurrent = 3;
 
-  int _index = 0;
+  /// URL -> metadata, null when the page has none or failed. LRU.
+  final LinkedHashMap<String, LinkMeta?> _data = LinkedHashMap();
 
-  List<String?> _cacheKey = List.filled(CACHE_LENGTH, null);
+  final Set<String> _requested = {};
+  final ListQueue<String> _queue = ListQueue();
+  int _running = 0;
+  Timer? _notifyTimer;
 
-  void set(String link, LinkPreviewData? data) {
-    if (data != null) {
-      // remove cache
-      var cachedLink = _cacheKey[_index];
-      if (StringUtil.isNotBlank(cachedLink)) {
-        _data.remove(cachedLink);
-      }
+  bool isLoaded(String link) => _data.containsKey(link);
 
-      // save new cache
-      _data[link] = data;
-      _cacheKey[_index] = link;
+  LinkMeta? getPreviewData(String link) => _data[link];
 
-      // index move to next
-      _index++;
-      _index %= CACHE_LENGTH;
+  /// Starts fetching [link] unless it is fetched or queued already.
+  void load(String link) {
+    if (_data.containsKey(link) || !_requested.add(link)) {
+      return;
+    }
+    _queue.add(link);
+    _pump();
+  }
 
-      notifyListeners();
+  void _pump() {
+    while (_running < _maxConcurrent && _queue.isNotEmpty) {
+      final link = _queue.removeFirst();
+      _running++;
+      fetchLinkMeta(link, userAgent: "Yana/${packageInfo.version}")
+          .catchError((_) => null)
+          .then((meta) {
+        _running--;
+        _requested.remove(link);
+        _data.remove(link);
+        _data[link] = meta;
+        if (_data.length > CACHE_LENGTH) {
+          _data.remove(_data.keys.first);
+        }
+        _scheduleNotify();
+        _pump();
+      });
     }
   }
 
-  LinkPreviewData? getPreviewData(String link) {
-    return _data[link];
+  void _scheduleNotify() {
+    _notifyTimer ??= Timer(const Duration(milliseconds: 100), () {
+      _notifyTimer = null;
+      notifyListeners();
+    });
   }
 
   void clear() {

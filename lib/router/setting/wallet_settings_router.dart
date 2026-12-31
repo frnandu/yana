@@ -16,6 +16,7 @@ import '../../ui/enum_selector_component.dart';
 import '../../utils/base_consts.dart';
 import '../../utils/rates.dart';
 import '../../utils/router_path.dart';
+import 'package:yana/nostr/relay_connections.dart';
 
 class WalletSettingsRouter extends StatefulWidget {
   const WalletSettingsRouter({
@@ -97,7 +98,7 @@ class _SettingRouter extends State<WalletSettingsRouter> with WhenStopFunction {
       if (nwcRelays != null && nwcRelays.isNotEmpty) {
         List<AbstractSettingsTile> relayTiles = [];
         for (String relayUrl in nwcRelays) {
-          bool isConnected = ndk.relays.isRelayConnected(relayUrl);
+          bool isConnected = RelayConnections.isConnected(relayUrl);
           relayTiles.add(SettingsTile(
             leading: Icon(
               isConnected ? Icons.check_circle : Icons.radio_button_unchecked,

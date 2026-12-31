@@ -1,3 +1,6 @@
+import 'dart:collection';
+
+import 'package:flutter/rendering.dart';
 import 'package:ndk_core/domain_layer/entities/nip_01_event.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -38,21 +41,14 @@ class _EventQuoteComponent extends CustState<EventQuoteComponent> {
 
   @override
   Widget doBuild(BuildContext context) {
-    var _singleEventProvider = Provider.of<SingleEventProvider>(context);
 
     var themeData = Theme.of(context);
     var cardColor = themeData.cardColor;
+    // no blurred shadow: barely visible (5% opacity) but a blur to raster
+    // for every quote while scrolling
     var boxDecoration = BoxDecoration(
       borderRadius: BorderRadius.circular(10),
       color: themeData.focusColor,
-      boxShadow: [
-        BoxShadow(
-          color: themeData.dividerColor.withOpacity(0.05),
-          offset: const Offset(0, 0),
-          blurRadius: 15,
-          spreadRadius: 0,
-        ),
-      ],
     );
 
     if (widget.event != null) {
@@ -75,11 +71,12 @@ class _EventQuoteComponent extends CustState<EventQuoteComponent> {
 
   Widget buildEventWidget(
       Nip01Event event, Color cardColor, BoxDecoration boxDecoration) {
-    return
+    return _RecordHeight(
+        id: event.id,
         // Screenshot(
         // controller: screenshotController,
         // child:
-        Container(
+        child: Container(
       // padding: const EdgeInsets.only(top: Base.BASE_PADDING),
       margin: const EdgeInsets.only(
           top: Base.BASE_PADDING, bottom: Base.BASE_PADDING),
@@ -103,13 +100,20 @@ class _EventQuoteComponent extends CustState<EventQuoteComponent> {
         ),
       ),
       // ),
-    );
+    ));
   }
 
+  /// Height of a quote whose note is unknown yet.
+  static const double _defaultHeight = 120;
+
+  /// Takes the height the quote had when last shown (or a typical one), so
+  /// the note does not jump when the quoted note arrives.
   Widget buildBlankWidget(BoxDecoration boxDecoration) {
+    final height = _QuoteHeights.get(widget.id) ?? _defaultHeight;
     return Container(
-      margin: const EdgeInsets.all(Base.BASE_PADDING),
-      height: 60,
+      margin: const EdgeInsets.only(
+          top: Base.BASE_PADDING, bottom: Base.BASE_PADDING),
+      height: (height - 2 * Base.BASE_PADDING).clamp(40.0, double.infinity),
       decoration: boxDecoration,
       child: Center(child: Text(I18n.of(context).Note_loading)),
     );
@@ -121,4 +125,48 @@ class _EventQuoteComponent extends CustState<EventQuoteComponent> {
 
   @override
   Future<void> onReady(BuildContext context) async {}
+}
+
+/// Laid-out heights of quoted notes by event id (LRU).
+class _QuoteHeights {
+  static const int _maxEntries = 500;
+  static final LinkedHashMap<String, double> _heights =
+      LinkedHashMap<String, double>();
+
+  static double? get(String? id) => id == null ? null : _heights[id];
+
+  static void put(String id, double height) {
+    if (_heights[id] == height) return;
+    _heights.remove(id);
+    _heights[id] = height;
+    if (_heights.length > _maxEntries) _heights.remove(_heights.keys.first);
+  }
+}
+
+class _RecordHeight extends SingleChildRenderObjectWidget {
+  final String id;
+
+  const _RecordHeight({required this.id, required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderRecordHeight(id);
+
+  @override
+  void updateRenderObject(
+      BuildContext context, _RenderRecordHeight renderObject) {
+    renderObject.id = id;
+  }
+}
+
+class _RenderRecordHeight extends RenderProxyBox {
+  String id;
+
+  _RenderRecordHeight(this.id);
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    _QuoteHeights.put(id, size.height);
+  }
 }

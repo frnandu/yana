@@ -122,7 +122,7 @@ class _ImageGalleryState extends State<ImageGallery> {
   /// Builds the top bar with a close button, title and image count.
   Container _topBar(BuildContext context) {
     return Container(
-      width: MediaQuery.of(context).size.width,
+      width: MediaQuery.sizeOf(context).width,
       color: Colors.black.withOpacity(0.25), // Transparent background color.
       child: Row(
         children: [

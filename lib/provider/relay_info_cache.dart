@@ -21,6 +21,9 @@ class RelayInfoCache extends ChangeNotifier {
   static String _key(String url) => cleanRelayUrl(url) ?? url;
 
   /// Known info for [url], or null while it loads (or if the relay has none).
+  /// Cached info for [url], without fetching it when missing.
+  RelayInfo? peek(String url) => _infos[_key(url)];
+
   RelayInfo? get(String url) {
     final key = _key(url);
     final info = _infos[key];

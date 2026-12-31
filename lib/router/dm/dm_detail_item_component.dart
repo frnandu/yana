@@ -117,6 +117,7 @@ class _DMDetailItemComponent extends State<DMDetailItemComponent> {
                 widget.event,
                 showLinkPreview:
                     _settingProvider.linkPreview == OpenStatus.OPEN,
+                selectable: true,
               ),
             ),
           ),

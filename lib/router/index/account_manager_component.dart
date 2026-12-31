@@ -1,5 +1,6 @@
 import 'dart:developer';
 
+import '../../ui/metadata_builder.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
@@ -10,13 +11,10 @@ import 'package:yana/provider/setting_provider.dart';
 
 import '../../config/app_features.dart'; // Added for AppFeatures
 import '../../i18n/i18n.dart';
-import '../../js/js_helper_mobile.dart' as js;
 import '../../main.dart';
 import '../../nostr/client_utils/keys.dart';
-import '../../nostr/nip19/nip19.dart' hide Nip19;
 import '../../provider/data_util.dart';
 import '../../utils/base.dart';
-import '../../utils/platform_util.dart';
 import '../../utils/router_path.dart';
 import '../../utils/string_util.dart';
 
@@ -69,7 +67,7 @@ class AccountsState extends State<AccountsComponent> {
         top: false,
         child: Container(
           constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.9,
+            maxHeight: MediaQuery.sizeOf(context).height * 0.9,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -331,10 +329,9 @@ class _AccountManagerItemComponent extends State<AccountManagerItemComponent> {
         widget.isCurrent ? themeData.primaryColor : Colors.transparent;
     var bgColor = isDark ? const Color(0xFF232323) : const Color(0xFF232323);
 
-    return FutureBuilder<Metadata?>(
-        future: metadataProvider.getMetadata(pubkey!),
-        builder: (context, snapshot) {
-          var metadata = snapshot.data;
+    return MetadataBuilder(
+        pubkey: pubkey!,
+        builder: (context, metadata) {
           String? url =
               metadata != null && StringUtil.isNotBlank(metadata.picture)
                   ? metadata.picture
