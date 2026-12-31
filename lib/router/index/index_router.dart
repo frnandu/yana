@@ -51,7 +51,9 @@ class _IndexRouter extends CustState<IndexRouter>
 
   late TabController dmTabController;
 
-  bool _scrollingDown = false;
+  /// True while the user scrolls a feed down: hides the bottom bar and the
+  /// add button. A notifier, so only those two rebuild, not the whole index.
+  final ValueNotifier<bool> _scrollingDown = ValueNotifier(false);
 
   bool _creatingAccount = false;
 
@@ -59,19 +61,35 @@ class _IndexRouter extends CustState<IndexRouter>
   void initState() {
     super.initState();
     int followInitTab = 0;
-    int globalsInitTab = 0;
 
-    if (settingProvider.defaultTab != null) {
-      if (settingProvider.defaultIndex == 1) {
-        globalsInitTab = settingProvider.defaultTab!;
-      } else {
-        followInitTab = settingProvider.defaultTab!;
-      }
+    if (settingProvider.defaultTab != null && settingProvider.defaultIndex != 1) {
+      // feed or replies; a stored 2 was the former global tab
+      followInitTab = settingProvider.defaultTab!.clamp(0, 1);
     }
 
     followTabController =
-        TabController(initialIndex: followInitTab, length: 3, vsync: this);
+        TabController(initialIndex: followInitTab, length: 2, vsync: this);
     dmTabController = TabController(length: 3, vsync: this);
+    dmTabController.addListener(() {
+      _scrollingDown.value = false;
+    });
+    indexProvider.addScrollListener(_scrollDirectionCallback);
+  }
+
+  void _scrollDirectionCallback(ScrollDirection direction) {
+    if (direction == ScrollDirection.reverse) {
+      _scrollingDown.value = true;
+    } else if (direction == ScrollDirection.forward) {
+      _scrollingDown.value = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollingDown.dispose();
+    followTabController.dispose();
+    dmTabController.dispose();
+    super.dispose();
   }
 
   @override
@@ -111,23 +129,6 @@ class _IndexRouter extends CustState<IndexRouter>
 
     _indexProvider.setFollowTabController(followTabController);
 
-    scrollDirectionCallback(direction) {
-      if (direction == ScrollDirection.idle && _scrollingDown) {
-        _scrollingDown = false;
-      }
-      if (direction == ScrollDirection.reverse && !_scrollingDown) {
-        setState(() {
-          _scrollingDown = true;
-        });
-      }
-      if (direction == ScrollDirection.forward && _scrollingDown) {
-        setState(() {
-          _scrollingDown = false;
-        });
-      }
-    }
-
-    _indexProvider.addScrollListener(scrollDirectionCallback);
 
     var themeData = Theme.of(context);
     var titleTextColor = themeData.appBarTheme.titleTextStyle!.color;
@@ -142,11 +143,6 @@ class _IndexRouter extends CustState<IndexRouter>
       indicatorColor = themeData.primaryColor;
     }
 
-    dmTabController.addListener(() {
-      setState(() {
-        _scrollingDown = false;
-      });
-    });
 
     final double badgeSize = 6;
 
@@ -217,14 +213,6 @@ class _IndexRouter extends CustState<IndexRouter>
               selector: (context, _provider) {
                 return _provider.eventPostsAndRepliesMemBox;
               },
-            ),
-          ),
-          Container(
-            height: IndexAppBar.height,
-            alignment: Alignment.center,
-            child: Text(
-              s.Global,
-              style: titleTextStyle,
             ),
           ),
         ],
@@ -349,7 +337,7 @@ class _IndexRouter extends CustState<IndexRouter>
           if (AppFeatures.enableDm)
             DMRouter(
               tabController: dmTabController,
-              scrollCallback: scrollDirectionCallback,
+              scrollCallback: _scrollDirectionCallback,
             ),
           if (AppFeatures.enableNotifications) NotificationsRouter(),
           // NoticeRouter(),
@@ -463,11 +451,15 @@ class _IndexRouter extends CustState<IndexRouter>
           floatingActionButton: loggedUserSigner != null &&
                   loggedUserSigner!.canSign() &&
                   AppFeatures.enableSocial
-              ? AnimatedOpacity(
-                  opacity: _scrollingDown ? 0 : 1,
-                  curve: Curves.fastOutSlowIn,
-                  duration: const Duration(milliseconds: 400),
+              ? ValueListenableBuilder<bool>(
+                  valueListenable: _scrollingDown,
                   child: addBtn,
+                  builder: (context, scrollingDown, child) => AnimatedOpacity(
+                    opacity: scrollingDown ? 0 : 1,
+                    curve: Curves.fastOutSlowIn,
+                    duration: const Duration(milliseconds: 400),
+                    child: IgnorePointer(ignoring: scrollingDown, child: child),
+                  ),
                 )
               : Container(),
           floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
@@ -475,15 +467,28 @@ class _IndexRouter extends CustState<IndexRouter>
             child: IndexDrawerContentComponent(reload: widget.reload),
           ),
           bottomNavigationBar: !AppFeatures.isWalletOnly
-              ? AnimatedOpacity(
-                  opacity: _scrollingDown ? 0 : 1,
-                  curve: Curves.fastOutSlowIn,
-                  duration: const Duration(milliseconds: 400),
-                  child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 400),
+              // slide instead of animating the height: the bar keeps its
+              // size, so the body under it is not laid out again (and its
+              // MediaQuery does not change) on every animation frame
+              ? SizedBox(
+                  height: 50,
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _scrollingDown,
+                    child: IndexBottomBar(),
+                    builder: (context, scrollingDown, child) => AnimatedSlide(
+                      offset: scrollingDown ? const Offset(0, 1) : Offset.zero,
                       curve: Curves.ease,
-                      height: _scrollingDown ? 0.0 : 50,
-                      child: IndexBottomBar()))
+                      duration: const Duration(milliseconds: 400),
+                      child: AnimatedOpacity(
+                        opacity: scrollingDown ? 0 : 1,
+                        curve: Curves.fastOutSlowIn,
+                        duration: const Duration(milliseconds: 400),
+                        child: IgnorePointer(
+                            ignoring: scrollingDown, child: child),
+                      ),
+                    ),
+                  ),
+                )
               : null);
     }
   } // End of doBuild method

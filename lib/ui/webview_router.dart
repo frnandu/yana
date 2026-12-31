@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:ndk/shared/nips/nip04/nip04.dart';
+import 'package:ndk_core/shared/nips/nip04/nip04.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
-import 'package:ndk/domain_layer/entities/nip_01_event.dart';
+import 'package:ndk_core/domain_layer/entities/nip_01_event.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -17,7 +17,7 @@ import 'package:yana/provider/webview_provider.dart';
 import 'package:yana/utils/platform_util.dart';
 import 'package:yana/utils/string_util.dart';
 
-import '../nostr/nip07/nip07_methods.dart';
+import '../nostr/client_utils/keys.dart' as NIP07Methods;
 import '../i18n/i18n.dart';
 import '../main.dart';
 
@@ -64,126 +64,126 @@ class _WebViewRouter extends CustState<WebViewRouter> {
         var jsonObj = jsonDecode(jsMsg.message);
         var resultId = jsonObj["resultId"];
 
-        var confirmResult =
-            await NIP07Dialog.show(context, NIP07Methods.getPublicKey);
-        if (confirmResult == true) {
-          var pubkey = loggedUserSigner!.getPublicKey();
-          var script = "window.nostr.callback(\"$resultId\", \"$pubkey\");";
-          _controller.runJavaScript(script);
-        } else {
-          nip07Reject(resultId, I18n.of(context).Forbid);
-        }
+        // var confirmResult =
+        //     await NIP07Dialog.show(context, NIP07Methods.getPublicKey);
+        // if (confirmResult == true) {
+        //   var pubkey = loggedUserSigner!.getPublicKey();
+        //   var script = "window.nostr.callback(\"$resultId\", \"$pubkey\");";
+        //   _controller.runJavaScript(script);
+        // } else {
+        //   nip07Reject(resultId, I18n.of(context).Forbid);
+        // }
       },
     );
-    _controller.addJavaScriptChannel(
-      "Yana_JS_signEvent",
-      onMessageReceived: (jsMsg) async {
-        var jsonObj = jsonDecode(jsMsg.message);
-        var resultId = jsonObj["resultId"];
-        var content = jsonObj["msg"];
-
-        var confirmResult = await NIP07Dialog.show(
-            context, NIP07Methods.signEvent,
-            content: content);
-
-        if (confirmResult == true) {
-          try {
-            var eventObj = jsonDecode(content);
-            var tags = eventObj["tags"];
-            Nip01Event event = Nip01Event(
-                pubKey: loggedUserSigner!.getPublicKey(),
-                kind: eventObj["kind"],
-                tags: tags ?? [],
-                content: eventObj["content"]
-            );
-            loggedUserSigner!.sign(event);
-
-            var eventResultStr = jsonEncode(event.toJson());
-            // TODO this method to handle " may be error
-            eventResultStr = eventResultStr.replaceAll("\"", "\\\"");
-            var script =
-                "window.nostr.callback(\"$resultId\", JSON.parse(\"$eventResultStr\"));";
-            _controller.runJavaScript(script);
-          } catch (e) {
-            nip07Reject(resultId, I18n.of(context).Sign_fail);
-          }
-        } else {
-          nip07Reject(resultId, I18n.of(context).Forbid);
-        }
-      },
-    );
-    _controller.addJavaScriptChannel(
-      "Yana_JS_getRelays",
-      onMessageReceived: (jsMsg) async {
-        var jsonObj = jsonDecode(jsMsg.message);
-        var resultId = jsonObj["resultId"];
-
-        var comfirmResult =
-            await NIP07Dialog.show(context, NIP07Methods.getRelays);
-        if (comfirmResult == true) {
-          var relayMaps = {};
-          var relayAddrs = myInboxRelaySet!.urls.toList()..addAll(myOutboxRelaySet!.urls);
-          for (var relayAddr in relayAddrs) {
-            relayMaps[relayAddr] = {"read": true, "write": true};
-          }
-          var resultStr = jsonEncode(relayMaps);
-          resultStr = resultStr.replaceAll("\"", "\\\"");
-          var script =
-              "window.nostr.callback(\"$resultId\", JSON.parse(\"$resultStr\"));";
-          _controller.runJavaScript(script);
-        } else {
-          nip07Reject(resultId, I18n.of(context).Forbid);
-        }
-      },
-    );
-    _controller.addJavaScriptChannel(
-      "Yana_JS_nip04_encrypt",
-      onMessageReceived: (jsMsg) async {
-        var jsonObj = jsonDecode(jsMsg.message);
-        var resultId = jsonObj["resultId"];
-        var msg = jsonObj["msg"];
-        if (msg != null && msg is Map) {
-          var pubkey = msg["pubkey"];
-          var plaintext = msg["plaintext"];
-
-          var comfirmResult = await NIP07Dialog.show(
-              context, NIP07Methods.nip04_encrypt,
-              content: plaintext);
-          if (comfirmResult == true) {
-            var resultStr = await loggedUserSigner!.encrypt(plaintext, pubkey);
-            var script =
-                "window.nostr.callback(\"$resultId\", \"$resultStr\");";
-            _controller.runJavaScript(script);
-          } else {
-            nip07Reject(resultId, I18n.of(context).Forbid);
-          }
-        }
-      },
-    );
-    _controller.addJavaScriptChannel(
-      "Yana_JS_nip04_decrypt",
-      onMessageReceived: (jsMsg) async {
-        var jsonObj = jsonDecode(jsMsg.message);
-        var resultId = jsonObj["resultId"];
-        var msg = jsonObj["msg"];
-        if (msg != null && msg is Map) {
-          var pubkey = msg["pubkey"];
-          var ciphertext = msg["ciphertext"];
-
-          var comfirmResult = await NIP07Dialog.show(
-              context, NIP07Methods.nip04_decrypt,
-              content: ciphertext);
-          if (comfirmResult == true) {
-            var resultStr = await loggedUserSigner!.decrypt(ciphertext, pubkey);
-            var script =
-                "window.nostr.callback(\"$resultId\", \"$resultStr\");";
-            _controller.runJavaScript(script);
-          } else {
-            nip07Reject(resultId, I18n.of(context).Forbid);
-          }
-        }
-      },
-    );
+    // _controller.addJavaScriptChannel(
+    //   "Yana_JS_signEvent",
+    //   onMessageReceived: (jsMsg) async {
+    //     var jsonObj = jsonDecode(jsMsg.message);
+    //     var resultId = jsonObj["resultId"];
+    //     var content = jsonObj["msg"];
+    //
+    //     var confirmResult = await NIP07Dialog.show(
+    //         context, NIP07Methods.signEvent,
+    //         content: content);
+    //
+    //     if (confirmResult == true) {
+    //       try {
+    //         var eventObj = jsonDecode(content);
+    //         var tags = eventObj["tags"];
+    //         Nip01Event event = Nip01Event(
+    //             pubKey: loggedUserSigner!.getPublicKey(),
+    //             kind: eventObj["kind"],
+    //             tags: tags ?? [],
+    //             content: eventObj["content"]
+    //         );
+    //         loggedUserSigner!.sign(event);
+    //
+    //         var eventResultStr = jsonEncode(event.toJson());
+    //         // TODO this method to handle " may be error
+    //         eventResultStr = eventResultStr.replaceAll("\"", "\\\"");
+    //         var script =
+    //             "window.nostr.callback(\"$resultId\", JSON.parse(\"$eventResultStr\"));";
+    //         _controller.runJavaScript(script);
+    //       } catch (e) {
+    //         nip07Reject(resultId, I18n.of(context).Sign_fail);
+    //       }
+    //     } else {
+    //       nip07Reject(resultId, I18n.of(context).Forbid);
+    //     }
+    //   },
+    // );
+    // _controller.addJavaScriptChannel(
+    //   "Yana_JS_getRelays",
+    //   onMessageReceived: (jsMsg) async {
+    //     var jsonObj = jsonDecode(jsMsg.message);
+    //     var resultId = jsonObj["resultId"];
+    //
+    //     var comfirmResult =
+    //         await NIP07Dialog.show(context, NIP07Methods.getRelays);
+    //     if (comfirmResult == true) {
+    //       var relayMaps = {};
+    //       var relayAddrs = myInboxRelaySet!.urls.toList()..addAll(myOutboxRelaySet!.urls);
+    //       for (var relayAddr in relayAddrs) {
+    //         relayMaps[relayAddr] = {"read": true, "write": true};
+    //       }
+    //       var resultStr = jsonEncode(relayMaps);
+    //       resultStr = resultStr.replaceAll("\"", "\\\"");
+    //       var script =
+    //           "window.nostr.callback(\"$resultId\", JSON.parse(\"$resultStr\"));";
+    //       _controller.runJavaScript(script);
+    //     } else {
+    //       nip07Reject(resultId, I18n.of(context).Forbid);
+    //     }
+    //   },
+    // );
+    // _controller.addJavaScriptChannel(
+    //   "Yana_JS_nip04_encrypt",
+    //   onMessageReceived: (jsMsg) async {
+    //     var jsonObj = jsonDecode(jsMsg.message);
+    //     var resultId = jsonObj["resultId"];
+    //     var msg = jsonObj["msg"];
+    //     if (msg != null && msg is Map) {
+    //       var pubkey = msg["pubkey"];
+    //       var plaintext = msg["plaintext"];
+    //
+    //       var comfirmResult = await NIP07Dialog.show(
+    //           context, NIP07Methods.nip04_encrypt,
+    //           content: plaintext);
+    //       if (comfirmResult == true) {
+    //         var resultStr = await loggedUserSigner!.encrypt(plaintext, pubkey);
+    //         var script =
+    //             "window.nostr.callback(\"$resultId\", \"$resultStr\");";
+    //         _controller.runJavaScript(script);
+    //       } else {
+    //         nip07Reject(resultId, I18n.of(context).Forbid);
+    //       }
+    //     }
+    //   },
+    // );
+    // _controller.addJavaScriptChannel(
+    //   "Yana_JS_nip04_decrypt",
+    //   onMessageReceived: (jsMsg) async {
+    //     var jsonObj = jsonDecode(jsMsg.message);
+    //     var resultId = jsonObj["resultId"];
+    //     var msg = jsonObj["msg"];
+    //     if (msg != null && msg is Map) {
+    //       var pubkey = msg["pubkey"];
+    //       var ciphertext = msg["ciphertext"];
+    //
+    //       var comfirmResult = await NIP07Dialog.show(
+    //           context, NIP07Methods.nip04_decrypt,
+    //           content: ciphertext);
+    //       if (comfirmResult == true) {
+    //         var resultStr = await loggedUserSigner!.decrypt(ciphertext, pubkey);
+    //         var script =
+    //             "window.nostr.callback(\"$resultId\", \"$resultStr\");";
+    //         _controller.runJavaScript(script);
+    //       } else {
+    //         nip07Reject(resultId, I18n.of(context).Forbid);
+    //       }
+    //     }
+    //   },
+    // );
     _controller.setNavigationDelegate(NavigationDelegate(
       onWebResourceError: (error) {
         print(error);

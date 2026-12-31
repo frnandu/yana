@@ -15,7 +15,7 @@ import '../../i18n/i18n.dart';
 import '../../main.dart';
 import '../../models/event_mem_box.dart';
 import '../../nostr/event_kind.dart' as kind;
-import '../../nostr/nip19/nip19.dart';
+import '../../nostr/nip19/nip19.dart' hide Nip19;
 import '../../nostr/nip19/nip19_tlv.dart';
 import '../../provider/relay_provider.dart';
 import '../../provider/setting_provider.dart';

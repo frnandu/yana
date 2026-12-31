@@ -72,6 +72,7 @@ class _ThreadDetailItemMainComponent extends State<ThreadDetailItemMainComponent
       showVideo: true,
       imageListMode: false,
       showSubject: false,
+      selectableText: true,
     );
     return
       // Screenshot(

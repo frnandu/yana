@@ -1,17 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:ndk/config/bootstrap_relays.dart';
+import 'package:ndk_core/config/bootstrap_relays.dart';
 import 'package:ndk/domain_layer/entities/nip_51_list.dart';
-import 'package:ndk/domain_layer/entities/read_write.dart';
-import 'package:ndk/domain_layer/entities/read_write_marker.dart';
-import 'package:ndk/domain_layer/entities/relay_set.dart';
+import 'package:ndk_core/domain_layer/entities/read_write_marker.dart';
 import 'package:ndk/domain_layer/entities/user_relay_list.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:ndk/shared/helpers/relay_helper.dart';
+import 'package:ndk_core/shared/helpers/relay_helper.dart';
 
 import '../main.dart';
+import 'package:yana/nostr/relay_connections.dart';
 
 class RelayProvider extends ChangeNotifier {
   static RelayProvider? _relayProvider;
@@ -21,44 +21,82 @@ class RelayProvider extends ChangeNotifier {
     return _relayProvider!;
   }
 
+  List<StreamSubscription>? _watching;
+  Timer? _notifyLater;
+
+  /// Rebuilds the listeners when relays connect or disconnect, or are used for
+  /// other people. Started on first use, once [ndk] is set up.
+  void _watch() {
+    _watching ??= [
+      ndk.connectivity.relayConnectivityChanges.listen((_) => _changed()),
+      relayUsage.changes.listen((_) => _changed()),
+    ];
+  }
+
+  /// Connections change in bursts: one rebuild a second is enough.
+  void _changed() {
+    _notifyLater ??= Timer(const Duration(seconds: 1), () {
+      _notifyLater = null;
+      notifyListeners();
+    });
+  }
+
+  /// "connected/in use": how many of the relays in use (see [usedRelays]) are
+  /// connected now, for the menu.
+  String relayCountStr() {
+    final used = usedRelays();
+    final connected =
+        used.where((relay) => RelayConnections.isConnected(relay.key)).length;
+    return "$connected/${used.length}";
+  }
+
+  /// The relays in use now: [feedRelays] and [otherRelays] together.
+  List<MapEntry<String, Set<String>>> usedRelays() =>
+      [...feedRelays(), ...otherRelays()];
+
+  /// The relays the feed reads the people followed from, each with those it
+  /// reads from it, most used first. They are the picks NDK saves.
+  List<MapEntry<String, Set<String>>> feedRelays() {
+    _watch();
+    return _sorted(relayUsage.pubkeysByRelay(feed: true));
+  }
+
+  /// The relays in use that the feed does not use: those of other requests
+  /// since the app started, with the people they were used for, and the other
+  /// relays connected now.
+  List<MapEntry<String, Set<String>>> otherRelays() {
+    _watch();
+    final feed = relayUsage.pubkeysByRelay(feed: true).keys.toSet();
+    final byRelay = relayUsage.pubkeysByRelay(feed: false)
+      ..removeWhere((url, _) => feed.contains(url));
+    for (final url in RelayConnections.connectedUrls) {
+      final cleaned = cleanRelayUrl(url) ?? url;
+      if (!feed.contains(cleaned)) byRelay.putIfAbsent(cleaned, () => {});
+    }
+    return _sorted(byRelay);
+  }
+
+  List<MapEntry<String, Set<String>>> _sorted(
+          Map<String, Set<String>> byRelay) =>
+      byRelay.entries.toList()
+        ..sort((a, b) {
+        final byCount = b.value.length.compareTo(a.value.length);
+        if (byCount != 0) return byCount;
+        final connected = (RelayConnections.isConnected(b.key) ? 1 : 0)
+            .compareTo(RelayConnections.isConnected(a.key) ? 1 : 0);
+        return connected != 0 ? connected : a.key.compareTo(b.key);
+      });
+
   int? getFeedRelayState(String url) {
     String? cleanedUrl = cleanRelayUrl(url);
     if (cleanedUrl == null) {
       return WebSocket.closed;
     }
-    return ndk.relays.isRelayConnecting(cleanedUrl)
+    return RelayConnections.isConnecting(cleanedUrl)
         ? WebSocket.connecting
-        : ndk.relays.isRelayConnected(cleanedUrl)
+        : RelayConnections.isConnected(cleanedUrl)
             ? WebSocket.open
             : WebSocket.closed;
-  }
-
-  String relayNumStr() {
-    Set<String> set = {};
-    if (myInboxRelaySet != null) {
-      set.addAll(myInboxRelaySet!.urls);
-    }
-    if (myOutboxRelaySet != null) {
-      set.addAll(myOutboxRelaySet!.urls);
-    }
-    String result =
-        "${ndk.relays.connectedRelays.where((relay) => set.contains(relay.url)).length}/${set.length}";
-    // result +=",${relayManager.webSockets.keys.where((element) =>ndk.relays.isWebSocketOpen(element)).length}";
-    // String result =
-    //     "${nostr!.activeRelays().length}/${nostr!.allRelays().length}";
-    if (settingProvider.gossip == 1 &&
-        feedRelaySet != null &&
-        feedRelaySet!.urls.isNotEmpty) {
-      result += " (feed ${feedRelaysNumStr()})";
-    }
-    return result;
-  }
-
-  String feedRelaysNumStr() {
-    if (feedRelaySet != null) {
-      return "${ndk.relays.connectedRelays.where((relay) => feedRelaySet!.urls.contains(relay.url)).length}/${feedRelaySet!.urls.length}";
-    }
-    return "";
   }
 
   void onRelayStatusChange() {
@@ -79,7 +117,7 @@ class RelayProvider extends ChangeNotifier {
       createMyRelaySets(userRelayList);
       await cacheManager.saveRelaySet(myOutboxRelaySet!);
       await cacheManager.saveRelaySet(myInboxRelaySet!);
-      await ndk.relays.reconnectRelays(userRelayList.urls);
+      await RelayConnections.preconnect(userRelayList.urls);
       notifyListeners();
     }
   }
@@ -92,7 +130,7 @@ class RelayProvider extends ChangeNotifier {
       createMyRelaySets(userRelayList);
       await cacheManager.saveRelaySet(myOutboxRelaySet!);
       await cacheManager.saveRelaySet(myInboxRelaySet!);
-      await ndk.relays.reconnectRelays(userRelayList.urls);
+      await RelayConnections.preconnect(userRelayList.urls);
       notifyListeners();
     }
   }
@@ -119,34 +157,6 @@ class RelayProvider extends ChangeNotifier {
 //     return cacheManager.loadUserRelayList(loggedUserSigner!.getPublicKey());
 // //    userRelayList ??= await ndk.relays.getSingleUserRelayList(loggedUserSigner!.getPublicKey(), forceRefresh: true);
 //   }
-
-  Future<RelaySet> recalculateFeedRelaySet(
-      {Function(String, int, int)? onProgress}) async {
-    if (contactListProvider == null) {
-      // Return empty relay set if social features are disabled
-      return RelaySet(
-          name: "feed",
-          pubKey: loggedUserSigner!.getPublicKey(),
-          relaysMap: {},
-          direction: RelayDirection.outbox);
-    }
-    RelaySet newRelaySet = await ndk.relaySets.calculateRelaySet(
-        name: "feed",
-        ownerPubKey: loggedUserSigner!.getPublicKey(),
-        pubKeys: await contactListProvider!.contacts(),
-        direction: RelayDirection.outbox,
-        relayMinCountPerPubKey: settingProvider.followeesRelayMinCount,
-        onProgress: onProgress);
-    if (newRelaySet.urls.isNotEmpty) {
-      feedRelaySet = newRelaySet;
-      feedRelaySet!.name = "feed";
-      feedRelaySet!.pubKey = loggedUserSigner!.getPublicKey();
-      await cacheManager.saveRelaySet(feedRelaySet!);
-      // followEventProvider.refreshPosts();
-      notifyListeners();
-    }
-    return newRelaySet;
-  }
 
   List<String> getSearchRelays() {
     return searchRelays;

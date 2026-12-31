@@ -2,7 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ndk/domain_layer/entities/metadata.dart';
-import 'package:ndk_amber/data_layer/repositories/signers/amber_event_signer.dart';
+import 'package:ndk_flutter/ndk_flutter.dart' show Nip55EventSigner;
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:yana/provider/nwc_provider.dart';
@@ -42,7 +42,7 @@ class _IndexDrawerContentComponnent extends State<IndexDrawerContentComponent> {
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.9,
+          maxWidth: MediaQuery.sizeOf(context).width * 0.9,
         ),
         child: Column(
           children: [
@@ -222,7 +222,7 @@ class _IndexDrawerContentComponnent extends State<IndexDrawerContentComponent> {
                         label: s.Relays,
                         trailing: Selector<RelayProvider, String>(
                           selector: (context, provider) =>
-                              provider.relayNumStr(),
+                              provider.relayCountStr(),
                           builder: (context, relayNum, child) => Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 4),
@@ -240,7 +240,7 @@ class _IndexDrawerContentComponnent extends State<IndexDrawerContentComponent> {
                       ),
                     ],
                     if (loggedUserSigner!.canSign() &&
-                        loggedUserSigner is! AmberEventSigner) ...[
+                        loggedUserSigner is! Nip55EventSigner) ...[
                       _DrawerNavItem(
                         icon: Icons.key,
                         label: s.Key_Backup,

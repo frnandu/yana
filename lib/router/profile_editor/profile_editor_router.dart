@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:go_router/go_router.dart';
 import 'package:mime/mime.dart';
 import 'package:ndk/domain_layer/entities/metadata.dart';
-import 'package:ndk/domain_layer/entities/ndk_file.dart';
-import 'package:ndk/shared/nips/nip01/helpers.dart';
+import 'package:ndk_blossom/domain_layer/entities/ndk_file.dart';
+import 'package:ndk_core/shared/nips/nip01/helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
@@ -362,7 +362,7 @@ class _ProfileEditorRouter extends CustState<ProfileEditorRouter> {
     metadata!.lud06 = lud06Controller.text;
 
     await ndk.metadata
-        .broadcastMetadata(metadata!, specificRelays: myOutboxRelaySet!.urls);
+        .broadcastMetadata(metadata!);
     metadataProvider.notifyListeners();
     setState(() {
       broadcasting = false;

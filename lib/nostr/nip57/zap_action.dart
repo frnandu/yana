@@ -1,5 +1,3 @@
-import 'package:ndk/domain_layer/entities/read_write.dart';
-import 'package:ndk/domain_layer/entities/relay_set.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:ndk/domain_layer/usecases/nwc/nwc_notification.dart';
@@ -109,19 +107,8 @@ class ZapAction {
       }
     }
 
-    Set<String> relays = {};
-    relays.addAll(myOutboxRelaySet!.urls.toList());
-    if (settingProvider.inboxForReactions == 1) {
-      RelaySet inboxRelaySet = await ndk.relaySets.calculateRelaySet(
-          name: "replyInboxRelaySet",
-          ownerPubKey: loggedUserSigner!.getPublicKey(),
-          pubKeys: [pubkey],
-          direction: RelayDirection.inbox,
-          relayMinCountPerPubKey: settingProvider.broadcastToInboxMaxCount);
-      relays.addAll(inboxRelaySet.urls.toSet());
-      relays.removeWhere(
-          (element) => ndk.relays.globalState.blockedRelays.contains(element));
-    }
+    // where the wallet of the recipient publishes the zap receipt
+    Set<String> relays = (await myOutboxesAndInboxesOf(pubkey)).toSet();
 
     return await Zap.getInvoiceCode(
       lud16Link: lud16Link!,

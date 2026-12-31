@@ -35,64 +35,71 @@ class IndexProvider extends ChangeNotifier {
   ScrollController? _followPostsScrollController;
 
   void setFollowPostsScrollController(
-      ScrollController? followPostsScrollController) {
+    ScrollController? followPostsScrollController,
+  ) {
     _followPostsScrollController = followPostsScrollController;
-    followPostsScrollController?.addListener(() {
-      scrollCallback?.call(followPostsScrollController.position.userScrollDirection);
-    });
+    _bindScrollDirection(followPostsScrollController);
   }
 
   ScrollController? _followScrollController;
 
   void setFollowScrollController(ScrollController? followScrollController) {
     _followScrollController = followScrollController;
-    followScrollController?.addListener(() {
-      scrollCallback?.call(followScrollController.position.userScrollDirection);
-    });
+    _bindScrollDirection(followScrollController);
   }
 
-  ScrollController? _mentionedScrollController;
-
+  /// The notifications list: only its scroll direction is followed, to hide
+  /// the bars while scrolling down.
   void setMentionedScrollController(
-      ScrollController? mentionedScrollController) {
-    _mentionedScrollController = mentionedScrollController;
-    mentionedScrollController?.addListener(() {
-      scrollCallback?.call(mentionedScrollController.position.userScrollDirection);
-    });
+    ScrollController? mentionedScrollController,
+  ) {
+    _bindScrollDirection(mentionedScrollController);
   }
 
   void followScrollToTop() {
     if (_followTabController != null) {
       if (_followTabController!.index == 0 &&
           _followPostsScrollController != null) {
-        _followPostsScrollController!.animateTo(0, curve: Curves.ease, duration: const Duration(seconds: 1));
+        _followPostsScrollController!.animateTo(
+          0,
+          curve: Curves.ease,
+          duration: const Duration(seconds: 1),
+        );
       } else if (_followTabController!.index == 1 &&
           _followScrollController != null) {
-        _followScrollController!.animateTo(0, curve: Curves.ease, duration: const Duration(seconds: 1));
-      } else if (_followTabController!.index == 2 &&
-          _mentionedScrollController != null) {
-        _mentionedScrollController!.animateTo(0, curve: Curves.ease, duration: const Duration(seconds: 1));
+        _followScrollController!.animateTo(
+          0,
+          curve: Curves.ease,
+          duration: const Duration(seconds: 1),
+        );
       }
     }
   }
 
-  ScrollController? _eventScrollController;
-
-  void setEventScrollController(ScrollController? eventScrollController) {
-    _eventScrollController = eventScrollController;
-    eventScrollController?.addListener(() {
-      scrollCallback?.call(eventScrollController!.position.userScrollDirection);
-    });
-  }
-
-  ScrollController? get eventScrollController => _eventScrollController;
   ScrollController? get followScrollController => _followScrollController;
 
-
   ScrollDirectionCallback? scrollCallback;
+
+  /// Controllers that already report their scroll direction. The setters are
+  /// called from build methods: without this every rebuild added one more
+  /// listener, so each scroll frame ran the callback more and more times.
+  static final Expando<bool> _boundControllers = Expando();
+
+  void _bindScrollDirection(ScrollController? controller) {
+    if (controller == null || _boundControllers[controller] == true) {
+      return;
+    }
+    _boundControllers[controller] = true;
+    controller.addListener(() {
+      if (controller.hasClients) {
+        scrollCallback?.call(controller.position.userScrollDirection);
+      }
+    });
+  }
 
   void addScrollListener(ScrollDirectionCallback listener) {
     scrollCallback = listener;
   }
 }
+
 typedef ScrollDirectionCallback = void Function(ScrollDirection direction);

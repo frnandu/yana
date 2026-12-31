@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../ui/metadata_builder.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:ndk/domain_layer/entities/metadata.dart';
 import 'package:ndk/domain_layer/usecases/nwc/responses/list_transactions_response.dart';
 
 import '../../main.dart';
@@ -152,10 +152,9 @@ class _PaymentDetailsComponent extends State<PaymentDetailsComponent> {
                       'from: ',
                       style: TextStyle(fontSize: 16.0, color: Colors.grey[700]),
                     ),
-                    FutureBuilder<Metadata?>(
-                        future: metadataProvider.getMetadata(zapperPubKey),
-                        builder: (context, snapshot) {
-                          var metadata = snapshot.data;
+                    MetadataBuilder(
+        pubkey: zapperPubKey,
+        builder: (context, metadata) {
                           return GestureDetector(
                               onTap: () {
                                 context.push(RouterPath.USER,
@@ -295,7 +294,7 @@ class _PaymentDetailsComponent extends State<PaymentDetailsComponent> {
                                           color: Colors.grey[700]))),
                               Flexible(
                                   child: Text(
-                                widget.paid!.paymentHash,
+                                widget.paid!.paymentHash!,
                               ))
                             ])
                       : Container(),

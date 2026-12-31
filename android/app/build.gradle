@@ -31,8 +31,8 @@ if (flutterVersionName == null) {
 }
 
 android {
-    compileSdkVersion 35
-    ndkVersion "26.1.10909125"
+    compileSdkVersion 37
+    ndkVersion "28.2.13676358"
 //    ndkVersion flutter.ndkVersion
 
     compileOptions {
@@ -51,6 +51,7 @@ android {
 
     buildFeatures {
         buildConfig true
+        resValues true
     }
 
     defaultConfig {
@@ -124,6 +125,14 @@ android {
             storePassword keystoreProperties.getProperty('storePassword', 'defaultStorePassword')
         }
     }
+    packaging {
+        jniLibs {
+            // Vulkan validation layer from the debug engine (~16MB); only needed with
+            // --enable-vulkan-validation, which we don't use.
+            excludes += ['**/libVkLayer_khronos_validation.so']
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix ".debug"
@@ -133,13 +142,31 @@ android {
             signingConfig signingConfigs.debug
             signingConfig signingConfigs.release
             minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }
 
 flutter {
     source '../..'
+}
+
+// `flutter run` builds Flutter for the device ABI only (target-platform), but plugin AARs
+// (ML Kit, objectbox, secp256k1) still bring every ABI. Drop the others from debug APKs.
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        // compress native libs in debug APKs (smaller to push to the device); release keeps
+        // them stored and page-aligned
+        variant.packaging.jniLibs.useLegacyPackaging.set(true)
+        def targetPlatform = project.findProperty('target-platform')
+        if (targetPlatform) {
+            def abis = ['android-arm': 'armeabi-v7a', 'android-arm64': 'arm64-v8a', 'android-x64': 'x86_64']
+            def wanted = targetPlatform.toString().split(',').collect { abis[it] }.findAll { it }
+            if (!wanted.isEmpty()) {
+                (abis.values() - wanted).each { variant.packaging.jniLibs.excludes.add("lib/${it}/**") }
+            }
+        }
+    }
 }
 
 dependencies {

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:ndk/ndk.dart';
-import 'package:ndk/shared/logger/logger.dart';
+import 'package:ndk_core/shared/logger/logger.dart';
 
 import '../main.dart';
 import '../models/event_reactions.dart';
@@ -62,22 +62,24 @@ class EventReactionsProvider extends ChangeNotifier
     }
   }
 
-  Future<List<Nip01Event>> getThreadReplies(String id,
-      {bool force = false}) async {
+  Future<List<Nip01Event>> getThreadReplies(
+    String id, {
+    bool force = false,
+  }) async {
     var replies = _repliesMap[id];
 
     /// TODO refresh after some time or use subscriptions
     if (replies == null || force) {
       /// TODO use other relaySet if gossip
       NdkResponse response = ndk.requests.query(
-          name: "event-reations-thread-replies",
-          timeout: const Duration(seconds: 5),
-          relaySet: myInboxRelaySet,
-          filters: [
-            Filter(eTags: [id], kinds: [Nip01Event.kTextNodeKind])
-          ],
-      // TODO which relays for thread replies???? depends on event author + relay hints from event maybe?
-      //    relaySet: myInboxRelaySet!
+        name: "event-reations-thread-replies",
+        timeout: const Duration(seconds: 5),
+        hintedRelays: myReadRelayHints,
+        filters: [
+          Filter(eTags: [id], kinds: [Nip01Event.kTextNodeKind]),
+        ],
+        // TODO which relays for thread replies???? depends on event author + relay hints from event maybe?
+        //    hintedRelays: myReadRelayHints
       );
       Map<String, Nip01Event> map = {};
       await for (final event in response.stream) {
@@ -112,50 +114,84 @@ class EventReactionsProvider extends ChangeNotifier
     notifyListeners();
   }
 
+  /// Event ids waiting for their reactions query, by requested kinds.
+  final Map<String, Set<String>> _pendingIds = {};
+  final Map<String, List<int>?> _pendingKinds = {};
+  Timer? _subscriptionTimer;
+
+  /// Most relays accept up to a few hundred values per tag filter; stay low.
+  static const int _maxIdsPerQuery = 50;
+
+  /// Asks relays for the reactions to [eventId].
+  ///
+  /// Requests made within 300 ms are sent as one query, instead of one query
+  /// per note: while scrolling, every note that came into view opened its
+  /// own REQ on every inbox relay.
   Future<void> subscription(
-      String eventId, String? pubKey, List<int>? kinds) async {
-    var filter = kinds != null
-        ? Filter(eTags: [eventId], kinds: kinds)
-        : Filter(eTags: [eventId]);
-
-    RelaySet? relaySet;
-
-    // if (settingProvider.gossip == 1 && pubKey != null) {
-    //   relaySet = await ndk.calculateRelaySet(
-    //       name: "reactions-feed",
-    //       ownerPubKey: pubKey!,
-    //       pubKeys: [pubKey!],
-    //       direction: RelayDirection.inbox,
-    //       relayMinCountPerPubKey: 5);
-    //   if (myInboxRelaySet != null) {
-    //     relaySet.addMoreRelays(myInboxRelaySet!.relaysMap);
-    //   }
-    // } else {
-      relaySet = myInboxRelaySet;
-    // }
-    if (relaySet == null) {
-      return;
-    }
-    // print(
-    //     "---------------- reactions subscriptions: ${subscriptions.length}");
-    NdkResponse response = ndk.requests.query(
-        name: "event-reactions",
-        timeout: const Duration(seconds: 5),
-        filters: [filter],
-        explicitRelays: myInboxRelaySet?.urls
-    );//, relaySet:  relaySet);
-    // subscriptions[eventId] = response;
-
-    response.stream.timeout(const Duration(seconds: 10)).listen((event) {
-      _handleSingleEvent2(event);
-    }).onError((error) {
-      Logger.log.f("!!!!!!!!!!!!!!!!!!! $error");
-    });
+    String eventId,
+    String? pubKey,
+    List<int>? kinds,
+  ) async {
     // TODO should use other relays inbox for pubKey....
+    final key = kinds?.join(',') ?? '';
+    _pendingKinds[key] = kinds;
+    (_pendingIds[key] ??= {}).add(eventId);
+    _subscriptionTimer ??= Timer(
+      const Duration(milliseconds: 300),
+      _flushSubscriptions,
+    );
   }
 
-  EventReactions? get(String id,
-      {String? pubKey, bool forceSubscription = false, List<int>? kinds}) {
+  void _flushSubscriptions() {
+    _subscriptionTimer = null;
+    final pending = Map.of(_pendingIds);
+    _pendingIds.clear();
+    pending.forEach((key, idSet) {
+      final kinds = _pendingKinds[key];
+      final ids = idSet.toList();
+      for (var i = 0; i < ids.length; i += _maxIdsPerQuery) {
+        final chunk = ids.sublist(
+          i,
+          i + _maxIdsPerQuery > ids.length ? ids.length : i + _maxIdsPerQuery,
+        );
+        final filter = kinds != null
+            ? Filter(eTags: chunk, kinds: kinds)
+            : Filter(eTags: chunk);
+        NdkResponse response = ndk.requests.query(
+          name: "event-reactions",
+          timeout: const Duration(seconds: 5),
+          filters: [filter],
+          // gossip asks the inboxes of the authors of the events
+          hintedRelays: myReadRelayHints,
+        );
+        response.stream
+            .timeout(const Duration(seconds: 10))
+            .listen((event) {
+              _handleSingleEvent2(event);
+            })
+            .onError((error) {
+              Logger.log.f(() => "!!!!!!!!!!!!!!!!!!! $error");
+            });
+      }
+    });
+  }
+
+  Timer? _notifyTimer;
+
+  /// Reactions arrive by the hundred: notify at most every 200 ms.
+  void _scheduleNotify() {
+    _notifyTimer ??= Timer(const Duration(milliseconds: 200), () {
+      _notifyTimer = null;
+      notifyListeners();
+    });
+  }
+
+  EventReactions? get(
+    String id, {
+    String? pubKey,
+    bool forceSubscription = false,
+    List<int>? kinds,
+  }) {
     var er = _eventReactionsMap[id];
     if (er == null) {
       // plan to pull
@@ -204,7 +240,7 @@ class EventReactionsProvider extends ChangeNotifier
       }
     }
     if (updated) {
-      notifyListeners();
+      _scheduleNotify();
     }
     return updated;
   }

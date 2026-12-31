@@ -1,13 +1,12 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flick_video_player/flick_video_player.dart';
 import 'package:flutter/foundation.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 import 'package:yana/models/video_autoplay_preference.dart';
-import 'package:yana/provider/setting_provider.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../main.dart';
@@ -25,81 +24,76 @@ class ContentVideoComponent extends StatefulWidget {
 }
 
 class _ContentVideoComponent extends State<ContentVideoComponent> {
+  /// Created on tap, or for autoplay once the video has stayed visible for
+  /// [_autoplayDelay]: creating a native player (and starting its download)
+  /// for every video note that scrolled by stalled the feed.
   FlickManager? _flickManager;
-  late VideoPlayerController _controller;
 
   bool disposed = false;
   bool visible = false;
   List<ConnectivityResult>? cachedConnectivityResults;
   int lastConnectivityCheck = 0;
-  bool firstVisible = true;
+  Timer? _autoplayTimer;
   final Key _visibilityKey = UniqueKey();
+
+  static const Duration _autoplayDelay = Duration(milliseconds: 600);
 
   var userAgent = "Yana/${packageInfo.version}";
 
-  @override
-  void initState() {
-    super.initState();
-
+  void _start({required bool play}) {
+    if (disposed || _flickManager != null) return;
+    final VideoPlayerController controller;
     if (widget.url.startsWith("http")) {
-      _controller = VideoPlayerController.networkUrl(
-        Uri.parse(widget.url), // networkUrl expects a Uri
+      controller = VideoPlayerController.networkUrl(
+        Uri.parse(widget.url),
         httpHeaders: {"user-agent": userAgent},
       );
     } else {
-      _controller = VideoPlayerController.file(File(widget.url));
+      controller = VideoPlayerController.file(File(widget.url));
     }
-    _controller.addListener(() {
-      setState(() {
-
-      });
-    });
-    shouldAutoPlay().then((shouldPlay) {
-      if (disposed) return;
-      setState(() {
-        _flickManager = FlickManager(
-          autoPlay: shouldPlay,
-          videoPlayerController: _controller,
-        );
-        _flickManager!.flickControlManager!.mute();
-      });
+    setState(() {
+      _flickManager = FlickManager(
+        autoPlay: play,
+        videoPlayerController: controller,
+      );
+      _flickManager!.flickControlManager!.mute();
     });
   }
 
   @override
   void dispose() {
     disposed = true;
+    _autoplayTimer?.cancel();
     _flickManager?.dispose();
     super.dispose();
   }
 
-  void _handleVisibilityChanged(VisibilityInfo info) async {
-    final visiblePercentage = info.visibleFraction * 100;
-    final settingProvider =
-        Provider.of<SettingProvider>(context, listen: false);
+  void _handleVisibilityChanged(VisibilityInfo info) {
+    if (disposed) return;
+    final visibleFraction = info.visibleFraction;
 
-    if (disposed || _flickManager==null || !_controller.value.isInitialized) return;
-
-    if (visiblePercentage < 10) {
+    if (visibleFraction < 0.1) {
       visible = false;
-      if (_flickManager!.flickVideoManager!.isPlaying) {
-        _flickManager!.flickControlManager!.pause();
+      _autoplayTimer?.cancel();
+      _autoplayTimer = null;
+      final manager = _flickManager;
+      if (manager != null && manager.flickVideoManager!.isPlaying) {
+        manager.flickControlManager!.pause();
       }
-    } else {
-      visible = true;
-      if (firstVisible) {
-        bool shouldPlay = false;
+      return;
+    }
 
-        shouldPlay = await shouldAutoPlay();
-        // If !hasAnyConnection, shouldPlay also remains false
-
-        if (shouldPlay) {
-          if (_controller.value.isInitialized) {
-            _flickManager!.flickControlManager!.play();
-          }
+    visible = true;
+    if (_flickManager == null && visibleFraction >= 0.6 &&
+        _autoplayTimer == null) {
+      // start only once the user stopped on it, not while flinging past
+      _autoplayTimer = Timer(_autoplayDelay, () async {
+        _autoplayTimer = null;
+        if (disposed || !visible) return;
+        if (await shouldAutoPlay()) {
+          _start(play: true);
         }
-        firstVisible = false;
-      }
+      });
     }
   }
 
@@ -114,25 +108,20 @@ class _ContentVideoComponent extends State<ContentVideoComponent> {
         !cachedConnectivityResults!.contains(ConnectivityResult.none);
 
     if (hasAnyConnection) {
-      // Only proceed if there's some form of internet
       VideoAutoplayPreference preference =
           settingProvider.videoAutoplayPreference;
       if (preference == VideoAutoplayPreference.always) {
         return true;
       } else if (preference == VideoAutoplayPreference.wifiOnly) {
-        bool isOnWifi = cachedConnectivityResults!.contains(ConnectivityResult.wifi);
-        if (isOnWifi) {
-          return true;
-        }
+        return cachedConnectivityResults!.contains(ConnectivityResult.wifi);
       }
-      // If preference is VideoAutoplayPreference.never, shouldPlay remains false by default
     }
-    // If !hasAnyConnection, shouldPlay also remains false
     return false;
   }
 
   @override
   Widget build(BuildContext context) {
+    final manager = _flickManager;
     return VisibilityDetector(
       key: _visibilityKey,
       onVisibilityChanged: _handleVisibilityChanged,
@@ -141,17 +130,31 @@ class _ContentVideoComponent extends State<ContentVideoComponent> {
           top: Base.BASE_PADDING_HALF,
           bottom: Base.BASE_PADDING_HALF,
         ),
-        child: Center(
-            child: _flickManager!=null ? FlickVideoPlayer(
-                flickManager: _flickManager!,
-                flickVideoWithControls: const FlickVideoWithControls(
-                  controls: FlickPortraitControls(
-                    iconSize: 32,
-                    fontSize: 14,
+        child: manager != null
+            ? Center(
+                child: FlickVideoPlayer(
+                  flickManager: manager,
+                  flickVideoWithControls: const FlickVideoWithControls(
+                    controls: FlickPortraitControls(
+                      iconSize: 32,
+                      fontSize: 14,
+                    ),
                   ),
-                ))
-            : const CircularProgressIndicator(), // Show a loader while initializing
-            ),
+                ),
+              )
+            : GestureDetector(
+                onTap: () => _start(play: true),
+                child: const AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: ColoredBox(
+                    color: Colors.black,
+                    child: Center(
+                      child: Icon(Icons.play_circle_outline,
+                          color: Colors.white70, size: 56),
+                    ),
+                  ),
+                ),
+              ),
       ),
     );
   }

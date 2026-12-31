@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../utils/base.dart';
 import '../utils/base_consts.dart';
@@ -83,7 +82,7 @@ class _EnumSelectorComponentState extends State<EnumSelectorComponent> {
   Widget build(BuildContext context) {
     var themeData = Theme.of(context);
     Color cardColor = themeData.cardColor;
-    var maxHeight = MediaQuery.of(context).size.height;
+    var maxHeight = MediaQuery.sizeOf(context).height;
 
     List<Widget> widgets = [];
     for (var i = 0; i < _filteredList.length; i++) {

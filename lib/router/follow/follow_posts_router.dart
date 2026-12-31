@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../ui/event/event_widget_cache.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_list_view/flutter_list_view.dart';
 import 'package:provider/provider.dart';
@@ -14,7 +15,6 @@ import 'package:yana/ui/new_notes_updated_component.dart';
 import 'package:yana/utils/base.dart';
 import 'package:yana/utils/base_consts.dart';
 
-import '../../i18n/i18n.dart';
 import '../../provider/setting_provider.dart';
 import '../../ui/event/event_list_component.dart';
 import '../../ui/placeholder/event_list_placeholder.dart';
@@ -35,9 +35,21 @@ class _FollowPostsRouter extends KeepAliveCustState<FollowPostsRouter>
 
   //int _initTime = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
+  final EventWidgetCache _itemCache = EventWidgetCache();
+
+  final FollowEventProvider? _followEventProvider = followEventProvider;
+
+  void _onEventsChanged() {
+    if (mounted) {
+      _itemCache.markEventsChanged();
+      setState(() {});
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _followEventProvider?.addListener(_onEventsChanged);
     bindLoadMoreScroll(_controller);
     _controller.addListener(() {
       followEventProvider?.setPostsTimestampToNewestAndSave();
@@ -52,12 +64,14 @@ class _FollowPostsRouter extends KeepAliveCustState<FollowPostsRouter>
 
   @override
   void dispose() {
+    _followEventProvider?.removeListener(_onEventsChanged);
     super.dispose();
     followEventProvider?.setPostsTimestampToNewestAndSave();
   }
 
   @override
   Widget doBuild(BuildContext context) {
+    _itemCache.beginBuild();
     var _settingProvider = Provider.of<SettingProvider>(context);
     // var _followEventProvider = Provider.of<FollowEventProvider>(context);
 
@@ -90,11 +104,24 @@ class _FollowPostsRouter extends KeepAliveCustState<FollowPostsRouter>
               // map['content']=event.content+event.sources.toString();
               // var e = Nip01Event.fromJson(map);
               // e.sources = event.sources;
-              return EventListComponent(
-                event: event,
-                showVideo: _settingProvider.videoPreview == OpenStatus.OPEN,
+              return _itemCache.get(
+                event.id,
+                () => EventListComponent(
+                  key: ValueKey(event.id),
+                  event: event,
+                  showVideo: _settingProvider.videoPreview == OpenStatus.OPEN,
+                ),
               );
-            }, childCount: events.length)));
+            },
+                    childCount: events.length,
+                    // Notes from relays are merged into the list while it is
+                    // read: keep the visible note in place when some land
+                    // above it, instead of the whole feed jumping down.
+                    onItemKey: (index) => events[index].id,
+                    keepPosition: true,
+                    // a note is rarely shorter than this; a closer estimate
+                    // makes fewer scroll corrections while scrolling up
+                    preferItemHeight: 300)));
 
     // var main = SingleChildScrollView(
     //     controller: _controller,

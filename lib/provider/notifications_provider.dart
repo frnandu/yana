@@ -39,7 +39,10 @@ class NotificationsProvider extends ChangeNotifier
 
   Future<void> loadCached() async {
     List<Nip01Event> cachedEvents = await cacheManager.loadEvents(
-        kinds: queryEventKinds(), pTag: loggedUserSigner!.getPublicKey());
+        kinds: queryEventKinds(),
+        tags: {
+          'p': [loggedUserSigner!.getPublicKey()]
+        });
     print("NOTIFICATIONS loaded \\${cachedEvents.length} events from cache DB");
     onEvents(cachedEvents, saveToCache: false);
   }
@@ -103,12 +106,10 @@ class NotificationsProvider extends ChangeNotifier
           pTags: [loggedUserSigner!.getPublicKey()],
           limit: 100);
 
-      await ndk.relays.reconnectRelays(myInboxRelaySet!.urls);
-
       subscription = ndk.requests.subscription(
           name: "notifications-sub",
           filters: [filter],
-          relaySet: myInboxRelaySet!);
+          hintedRelays: myReadRelayHints);
       subscription!.stream.listen((event) {
         onEvent(event);
       });

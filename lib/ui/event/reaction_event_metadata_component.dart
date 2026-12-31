@@ -1,13 +1,9 @@
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:ndk/entities.dart';
+import '../circle_network_image.dart';
+import '../metadata_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:yana/utils/router_path.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 
-import '../../main.dart';
-import '../../provider/metadata_provider.dart';
-import '../../utils/string_util.dart';
 import '../simple_name_component.dart';
 
 class ReactionEventMetadataComponent extends StatefulWidget {
@@ -30,39 +26,16 @@ class _ReactionEventMetadataComponent
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Metadata?>(
-        future: metadataProvider.getMetadata(widget.pubkey),
-        builder: (context, snapshot) {
-          var metadata = snapshot.data;
+    return MetadataBuilder(
+        pubkey: widget.pubkey,
+        builder: (context, metadata) {
           List<Widget> list = [];
 
           var name = SimpleNameComponent.getSimpleName(widget.pubkey, metadata);
 
-          Widget? imageWidget;
-          if (metadata != null) {
-            if (StringUtil.isNotBlank(metadata.picture)) {
-              imageWidget = CachedNetworkImage(
-                imageUrl: metadata.picture!,
-                width: IMAGE_WIDTH,
-                height: IMAGE_WIDTH,
-                fit: BoxFit.cover,
-                placeholder: (context, url) =>
-                    const CircularProgressIndicator(),
-                errorWidget: (context, url, error) => const Icon(Icons.error),
-                cacheManager: localCacheManager,
-              );
-            }
-          }
-
-          list.add(Container(
-            width: IMAGE_WIDTH,
-            height: IMAGE_WIDTH,
-            clipBehavior: Clip.hardEdge,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(IMAGE_WIDTH / 2),
-              color: Colors.grey,
-            ),
-            child: imageWidget,
+          list.add(CircleNetworkImage(
+            url: metadata?.picture,
+            size: IMAGE_WIDTH,
           ));
 
           list.add(Container(

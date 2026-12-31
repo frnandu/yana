@@ -3,14 +3,14 @@ import 'dart:io';
 import 'package:auto_size_text_field/auto_size_text_field.dart';
 import 'package:mime/mime.dart';
 import 'package:ndk/entities.dart';
-import 'package:ndk/shared/nips/nip01/helpers.dart';
+import 'package:ndk_core/shared/nips/nip01/helpers.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:ndk/domain_layer/entities/nip_01_event.dart';
+import 'package:ndk_core/domain_layer/entities/nip_01_event.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
-import 'package:google_fonts/google_fonts.dart';
+import 'package:google_fonts/google_fonts.dart' hide Config;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:yana/provider/custom_emoji_provider.dart';
@@ -459,7 +459,7 @@ mixin EditorMixin {
     }
   }
 
-  Future<Nip01Event?> doDocumentSave({List<String>? broadcastRelays}) async {
+  Future<Nip01Event?> doDocumentSave() async {
     var context = getContext();
     // dm pubkey
     var pubkey = getPubkey();
@@ -644,8 +644,10 @@ mixin EditorMixin {
     }
     // TODO what about more people that might take part in the thread conversation?
 
-    Iterable<String> urlsToBroadcast = broadcastRelays??await broadcastUrls(null);
-    await ndk.relays.reconnectRelays(urlsToBroadcast);
+    // Public events are routed by gossip (author's outboxes, inboxes of those
+    // mentioned); private ones are left out of it and need relays of their own.
+    final List<String>? urlsToBroadcast =
+        event.kind == kind.EventKind.DIRECT_MESSAGE ? await myOutboxesAndInboxesOf(pubkey) : null;
 
     NdkBroadcastResponse response = ndk.broadcast.broadcast(nostrEvent: event, specificRelays: urlsToBroadcast);
     await response.broadcastDoneFuture;

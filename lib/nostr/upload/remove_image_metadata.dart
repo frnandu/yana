@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
-import 'package:ndk/shared/nips/nip01/helpers.dart';
+import 'package:ndk_core/shared/nips/nip01/helpers.dart';
 import 'dart:io';
 import 'mem_file.dart';
 
@@ -44,7 +44,7 @@ class RemoveImageMetadata {
           throw Exception('Unsupported image format: $extension');
       }
 
-      final randomValues = Helpers.getSecureRandomString(10);
+      final randomValues = Helpers.getSecureRandomHex(5);
 
       return MemFile(
         bytes: cleanImageBytes,

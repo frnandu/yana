@@ -1,7 +1,7 @@
 import 'package:ndk/domain_layer/entities/nip_51_list.dart';
-import 'package:ndk/domain_layer/entities/relay.dart';
-import 'package:ndk/shared/helpers/relay_helper.dart';
-import 'package:ndk/shared/nips/nip01/helpers.dart';
+import 'package:ndk_core/domain_layer/entities/relay.dart';
+import 'package:ndk_core/shared/helpers/relay_helper.dart';
+import 'package:ndk_core/shared/nips/nip01/helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:provider/provider.dart';
@@ -15,6 +15,7 @@ import '../../i18n/i18n.dart';
 import '../../nostr/relay_metadata.dart';
 import '../../ui/confirm_dialog.dart';
 import '../../utils/base.dart';
+import 'package:yana/nostr/relay_connections.dart';
 
 class RelaySetRouter extends StatefulWidget {
   const RelaySetRouter({super.key});
@@ -105,7 +106,7 @@ class _RelaySetRouter extends State<RelaySetRouter>
         child: RefreshIndicator(
           onRefresh: () async {
             Nip51Set? refreshedRelaySet = await ndk.lists
-                .getSingleNip51RelaySet(relaySet!.name, loggedUserSigner!,
+                .getSingleNip51RelaySet(relaySet!.name,
                     forceRefresh: true);
             refreshedRelaySet ??= Nip51Set(
                 kind: Nip51List.kRelaySet,
@@ -170,7 +171,7 @@ class _RelaySetRouter extends State<RelaySetRouter>
                         maskType: EasyLoadingMaskType.black,
                         dismissOnTap: true);
                     relaySet = await ndk.lists.broadcastRemoveNip51SetRelay(
-                        url, relaySet!.name, myOutboxRelaySet!.urls,
+                        url, relaySet!.name, null,
                         defaultRelaysIfEmpty: relaySet!.allRelays);
                     relayProvider.notifyListeners();
                     EasyLoading.dismiss();
@@ -190,9 +191,8 @@ class _RelaySetRouter extends State<RelaySetRouter>
   void onEditingComplete() async {
     List<String> result = await relayProvider.findRelays(controller.text);
     result.forEach((url) {
-      if (ndk.relays.getRelayConnectivity(url) == null ||
-          ndk.relays.getRelayConnectivity(url)!.relayInfo == null) {
-        ndk.relays.getRelayInfo(url).then((value) {
+      if (relayInfoCache.get(url) == null) {
+        relayInfoCache.fetch(url).then((value) {
           if (!disposed) {
             setState(() {});
           }
@@ -206,16 +206,16 @@ class _RelaySetRouter extends State<RelaySetRouter>
   }
 
   int compareRelays(RelayMetadata r1, RelayMetadata r2) {
-    Relay? relay1 = ndk.relays.getRelayConnectivity(r1.url!)!.relay;
-    Relay? relay2 = ndk.relays.getRelayConnectivity(r2.url!)!.relay;
+    Relay? relay1 = RelayConnections.of(r1.url!)?.relay;
+    Relay? relay2 = RelayConnections.of(r2.url!)?.relay;
     if (relay1 == null) {
       return 1;
     }
     if (relay2 == null) {
       return -1;
     }
-    bool a1 = ndk.relays.isRelayConnected(r1.url!);
-    bool a2 = ndk.relays.isRelayConnected(r2.url!);
+    bool a1 = RelayConnections.isConnected(r1.url!);
+    bool a2 = RelayConnections.isConnected(r2.url!);
     if (a1) {
       return a2 ? (r2.count != null ? r2.count!.compareTo(r1.count!) : 0) : -1;
     }
@@ -250,7 +250,7 @@ class _RelaySetRouter extends State<RelaySetRouter>
           maskType: EasyLoadingMaskType.black,
           dismissOnTap: true);
       relaySet = await ndk.lists.broadcastAddNip51SetRelay(
-          url, relaySet!.name, myOutboxRelaySet!.urls,
+          url, relaySet!.name, null,
           private: false);
       relayProvider.notifyListeners();
       EasyLoading.dismiss();

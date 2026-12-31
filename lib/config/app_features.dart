@@ -1,20 +1,21 @@
 // lib/config/app_features.dart
 
 class AppFeatures {
-  // Define feature flags based on buildConfigFields in build.gradle
-  // The keys (e.g., 'ENABLE_WALLET') must match exactly what's in build.gradle.
+  // Compile-time flags from --dart-define (see .github/workflows/release.yml).
+  // Without any define everything is on, matching the default `full` flavor, so a
+  // plain `flutter run` gives the full app. The wallet build passes explicit falses.
   static const bool enableWallet =
-      bool.fromEnvironment('ENABLE_WALLET', defaultValue: false);
+      bool.fromEnvironment('ENABLE_WALLET', defaultValue: true);
   static const bool enableSocial =
-      bool.fromEnvironment('ENABLE_SOCIAL', defaultValue: false);
+      bool.fromEnvironment('ENABLE_SOCIAL', defaultValue: true);
   static const bool enableCommunities =
-      bool.fromEnvironment('ENABLE_COMMUNITIES', defaultValue: false);
+      bool.fromEnvironment('ENABLE_COMMUNITIES', defaultValue: false); // off unless asked for, as in releases
   static const bool enableDm =
-      bool.fromEnvironment('ENABLE_DM', defaultValue: false);
+      bool.fromEnvironment('ENABLE_DM', defaultValue: true);
   static const bool enableSearch =
-      bool.fromEnvironment('ENABLE_SEARCH', defaultValue: false);
+      bool.fromEnvironment('ENABLE_SEARCH', defaultValue: true);
   static const bool enableNotifications =
-      bool.fromEnvironment('ENABLE_NOTIFICATIONS', defaultValue: false);
+      bool.fromEnvironment('ENABLE_NOTIFICATIONS', defaultValue: true);
 
   // Helper method to check if only wallet feature is enabled
   static bool get isWalletOnly =>

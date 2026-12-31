@@ -1,9 +1,11 @@
+import 'package:provider/provider.dart';
+import 'package:yana/provider/relay_info_cache.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:ndk/domain_layer/entities/read_write_marker.dart';
+import 'package:ndk_core/domain_layer/entities/read_write_marker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
-import 'package:ndk/domain_layer/entities/relay.dart';
-import 'package:ndk/domain_layer/entities/relay_connectivity.dart';
+import 'package:ndk_core/domain_layer/entities/relay.dart';
+import 'package:ndk_core/domain_layer/entities/relay_connectivity.dart';
 import 'package:go_router/go_router.dart';
 import 'package:yana/main.dart';
 import 'package:yana/utils/router_path.dart';
@@ -13,6 +15,7 @@ import '../../utils/base.dart';
 import '../../utils/hash_util.dart';
 import '../../utils/store_util.dart';
 import '../../utils/string_util.dart';
+import 'package:yana/nostr/relay_connections.dart';
 
 class RelaysItemComponent extends StatelessWidget {
   RelayConnectivity? relay;
@@ -21,6 +24,9 @@ class RelaysItemComponent extends StatelessWidget {
   bool showStats;
   ReadWriteMarker? marker;
   PopupMenuButton? popupMenuButton;
+
+  /// shown at the end of the row, before the buttons
+  Widget? trailing;
 
   Function(String)? onAdd;
   Function? onRemove;
@@ -34,6 +40,7 @@ class RelaysItemComponent extends StatelessWidget {
       required this.showStats,
       this.onAdd,
       this.popupMenuButton,
+      this.trailing,
       this.onRemove});
 
   @override
@@ -41,28 +48,29 @@ class RelaysItemComponent extends StatelessWidget {
     var themeData = Theme.of(context);
     var cardColor = themeData.cardColor;
     Color? borderLeftColor;
-    if (showConnection && relay != null) {
+    if (showConnection) {
+      // no connection yet is shown as not connected: the pipelines connect
+      // to a relay only once a request or broadcast needs it
       borderLeftColor = Colors.red;
-      if (ndk.relays.isRelayConnected(relay!.url)) {
+      if (RelayConnections.isConnected(url)) {
         borderLeftColor = Colors.green;
-      } else if (relay!.relay.connecting) {
+      } else if (RelayConnections.isConnecting(url)) {
         borderLeftColor = Colors.yellow;
       }
     }
 
     Widget imageWidget;
 
-    String? iconUrl;
+    String iconUrl;
 
     if (url.startsWith("wss://relay.damus.io")) {
       iconUrl = "https://damus.io/img/logo.png";
     } else if (url.startsWith("wss://relay.snort.social")) {
       iconUrl = "https://snort.social/favicon.ico";
     } else {
-      iconUrl = relay != null &&
-              relay!.relayInfo != null &&
-              StringUtil.isNotBlank(relay!.relayInfo!.icon)
-          ? relay!.relayInfo!.icon
+      var relayInfo = context.watch<RelayInfoCache>().get(url);
+      iconUrl = StringUtil.isNotBlank(relayInfo?.icon)
+          ? relayInfo!.icon!
           : StringUtil.robohash(HashUtil.md5(url));
     }
 
@@ -81,7 +89,7 @@ class RelaysItemComponent extends StatelessWidget {
             strokeWidth: 2,
           ),
           errorWidget: (context, url, error) => CachedNetworkImage(
-              imageUrl: StringUtil.robohash(HashUtil.md5(relay!.url))),
+              imageUrl: StringUtil.robohash(HashUtil.md5(url))),
           cacheManager: localCacheManager,
         ));
 
@@ -108,9 +116,7 @@ class RelaysItemComponent extends StatelessWidget {
 
     return GestureDetector(
         onTap: () {
-          if (relay != null && relay!.relayInfo != null) {
-            context.push(RouterPath.RELAY_INFO, extra: relay);
-          }
+          context.push(RouterPath.RELAY_INFO, extra: url);
         },
         child: Container(
           margin: const EdgeInsets.only(
@@ -149,7 +155,10 @@ class RelaysItemComponent extends StatelessWidget {
                         right: Base.BASE_PADDING_HALF,
                       ),
                       child: imageWidget),
-                  Container(
+                  // takes the room left, so long urls are cut short with an
+                  // ellipsis instead of overflowing the row
+                  Expanded(
+                      child: Container(
                       padding: const EdgeInsets.only(
                         left: Base.BASE_PADDING_HALF,
                       ),
@@ -163,10 +172,16 @@ class RelaysItemComponent extends StatelessWidget {
                                     .replaceAll("wss://", "")
                                     .replaceAll("ws://", ""),
                                 style: themeData.textTheme.titleLarge,
+                                maxLines: 1,
+                                softWrap: false,
                                 overflow: TextOverflow.ellipsis),
                           ),
                           relay != null && showStats
-                              ? Row(
+                              ? FittedBox(
+                                  // the stats shrink on narrow rows
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Row(
                                   children: [
                                     Container(
                                       margin: const EdgeInsets.only(
@@ -214,12 +229,13 @@ class RelaysItemComponent extends StatelessWidget {
                                               relay!.stats.getTotalBytesRead()),
                                         )),
                                   ],
-                                )
+                                ))
                               : Container(),
                         ],
-                      ))
+                      )))
                 ],
               )),
+              ?trailing,
               loggedUserSigner!.canSign() && marker != null
                   ? GestureDetector(
                       onTap: () async {

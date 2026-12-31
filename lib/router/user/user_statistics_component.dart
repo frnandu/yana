@@ -235,7 +235,7 @@ class _UserStatisticsComponent extends CustState<UserStatisticsComponent> {
           Filter(kinds: [EventKind.ZAP_RECEIPT], pTags: [widget.pubkey])
         ],
         timeout: const Duration(seconds: 60),
-        relaySet: myInboxRelaySet!,
+        hintedRelays: myReadRelayHints,
       );
       _zapsSubscription!.stream.listen(
         (event) {

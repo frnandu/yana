@@ -3,7 +3,7 @@ import 'package:easy_image_viewer/easy_image_viewer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:yana/ui/symbols.dart';
 import 'package:ndk/entities.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -418,7 +418,7 @@ class _MetadataTopComponent extends State<MetadataTopComponent> {
                         Nip51List.kMute,
                         Nip51List.kPubkey,
                         widget.pubkey,
-                        myOutboxRelaySet!.urls,
+                        null,
                         private: value == "mute-private");
                 filterProvider.muteList = muteList;
                 filterProvider.notifyListeners();
@@ -429,7 +429,7 @@ class _MetadataTopComponent extends State<MetadataTopComponent> {
                         Nip51List.kMute,
                         Nip51List.kPubkey,
                         widget.pubkey,
-                        myOutboxRelaySet!.urls);
+                        null);
                 if (muteList != null) {
                   filterProvider.muteList = muteList;
                   filterProvider.notifyListeners();

@@ -251,7 +251,7 @@ class _ImagePreviewDialog extends State<ImagePreviewDialog> {
         var result = await FileSaver.instance.saveFile(
           name: DateTime.now().millisecondsSinceEpoch.toString(),
           bytes: imageAsBytes,
-          ext: ".png",
+          fileExtension: "png",
         );
         EasyLoading.show(
             status: "${I18n.of(context).Image_save_success} $result");

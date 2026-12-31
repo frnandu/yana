@@ -1,20 +1,18 @@
 import 'package:ndk/entities.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../../nostr/nip19/nip19.dart';
 import '../../nostr/nip19/nip19_tlv.dart';
-import '../../provider/setting_provider.dart';
 import '../../utils/base.dart';
 import '../../utils/base64.dart';
 import '../../utils/platform_util.dart';
 import '../../utils/string_util.dart';
 import '../cust_state.dart';
 import '../event/event_quote_component.dart';
-import '../event/images_tile_view.dart';
 import 'content_custom_emoji_component.dart';
 import 'content_event_tag_infos.dart';
 import 'content_image_component.dart';
+import '../../utils/image_aspect_cache.dart';
 import 'content_link_component.dart';
 import 'content_link_pre_component.dart';
 import 'content_lnbc_component.dart';
@@ -64,7 +62,8 @@ class ContentDecoder {
     return "";
   }
 
-  static void _closeInlines(List<dynamic> inlines, List<Widget> list, {Function? textOnTap}) {
+  static void _closeInlines(List<dynamic> inlines, List<Widget> list,
+      {Function? textOnTap, bool selectable = false}) {
     if (inlines.isNotEmpty) {
       if (inlines.length == 1) {
         if (inlines[0] is String) {
@@ -75,6 +74,7 @@ class ContentDecoder {
           list.add(LineTranslateComponent(
             []..add(inlines[0]),
             textOnTap: textOnTap,
+            selectable: selectable,
           ));
         } else {
           list.add(inlines[0]);
@@ -97,6 +97,7 @@ class ContentDecoder {
         list.add(LineTranslateComponent(
           []..addAll(inlines),
           textOnTap: textOnTap,
+          selectable: selectable,
         ));
       }
       inlines.clear();
@@ -182,6 +183,9 @@ class ContentDecoder {
     bool showVideo = false,
     bool showLinkPreview = true,
     bool imageListMode = false,
+    // SelectableText only where asked for (thread, DMs, profile): it is an
+    // EditableText per paragraph, far heavier than Text in scrolling lists
+    bool selectable = false,
   }) {
     if (StringUtil.isBlank(content) && event != null) {
       content = event.content;
@@ -193,6 +197,7 @@ class ContentDecoder {
     ContentEventTagInfos? tagInfos;
     if (event != null) {
       tagInfos = ContentEventTagInfos.fromEvent(event);
+      ImageAspectCache.putFromTags(event.tags);
     }
 
     for (var subStrs in decodeInfo.strs) {
@@ -209,12 +214,14 @@ class ContentDecoder {
         if (subStr.indexOf("http") == 0) {
           // link, image, video etc
           handledStr =
-              handleHttpLink(subStr, showImage, imageList, imageListMode, decodeInfo, handledStr, inlines, list, textOnTap, showVideo, showLinkPreview);
+              handleHttpLink(subStr, showImage, imageList, imageListMode, decodeInfo, handledStr, inlines, list, textOnTap, showVideo, showLinkPreview,
+                  selectable: selectable);
         } else if ((subStr.indexOf(NOTE_REFERENCES) == 0 || subStr.indexOf(NOTE_REFERENCES_AT) == 0)) {
           // var key = subStr.replaceFirst(NOTE_REFERENCES_AT, "");
           // key = key.replaceFirst(NOTE_REFERENCES, "");
 
-          handledStr = handleNostrReference(subStr, handledStr, inlines, list, textOnTap, showVideo);
+          handledStr = handleNostrReference(subStr, handledStr, inlines, list, textOnTap, showVideo,
+              selectable: selectable);
         } else if (subStr.indexOf(MENTION_USER) == 0) {
           var key = subStr.replaceFirst("@", "");
           // inline
@@ -227,7 +234,8 @@ class ContentDecoder {
           // block
           key = Nip19.decode(key);
           handledStr = _closeHandledStr(handledStr, inlines);
-          _closeInlines(inlines, list, textOnTap: textOnTap);
+          _closeInlines(inlines, list,
+              textOnTap: textOnTap, selectable: selectable);
           var widget = EventQuoteComponent(
             id: key,
             showVideo: showVideo,
@@ -236,19 +244,22 @@ class ContentDecoder {
         } else if (subStr.indexOf(LNBC) == 0) {
           // block
           handledStr = _closeHandledStr(handledStr, inlines);
-          _closeInlines(inlines, list, textOnTap: textOnTap);
+          _closeInlines(inlines, list,
+              textOnTap: textOnTap, selectable: selectable);
           var w = ContentLnbcComponent(lnbc: subStr);
           list.add(w);
         } else if (subStr.indexOf(LIGHTNING) == 0) {
           // block
           handledStr = _closeHandledStr(handledStr, inlines);
-          _closeInlines(inlines, list, textOnTap: textOnTap);
+          _closeInlines(inlines, list,
+              textOnTap: textOnTap, selectable: selectable);
           var w = ContentLnbcComponent(lnbc: subStr);
           list.add(w);
         } else if (subStr.contains(OTHER_LIGHTNING)) {
           // block
           handledStr = _closeHandledStr(handledStr, inlines);
-          _closeInlines(inlines, list, textOnTap: textOnTap);
+          _closeInlines(inlines, list,
+              textOnTap: textOnTap, selectable: selectable);
           var w = ContentLnbcComponent(lnbc: subStr);
           list.add(w);
         } else if (subStr.indexOf("#[") == 0 && subStr.length > 3 && event != null) {
@@ -264,7 +275,8 @@ class ContentDecoder {
                 // block
                 // mention event
                 handledStr = _closeHandledStr(handledStr, inlines);
-                _closeInlines(inlines, list, textOnTap: textOnTap);
+                _closeInlines(inlines, list,
+              textOnTap: textOnTap, selectable: selectable);
                 var widget = EventQuoteComponent(
                   id: tag[1],
                   showVideo: showVideo,
@@ -303,7 +315,8 @@ class ContentDecoder {
       }
 
       handledStr = _closeHandledStr(handledStr, inlines);
-      _closeInlines(inlines, list, textOnTap: textOnTap);
+      _closeInlines(inlines, list,
+              textOnTap: textOnTap, selectable: selectable);
     }
 
     if (imageListMode && decodeInfo.imageNum > 1) {
@@ -348,7 +361,8 @@ class ContentDecoder {
     return list;
   }
 
-  static String handleNostrReference(String subStr, String handledStr, List<dynamic> inlines, List<Widget> list, Function? textOnTap, bool showVideo) {
+  static String handleNostrReference(String subStr, String handledStr, List<dynamic> inlines, List<Widget> list, Function? textOnTap, bool showVideo,
+      {bool selectable = false}) {
     // var key = subStr.replaceFirst(NOTE_REFERENCES_AT, "");
     // key = key.replaceFirst(NOTE_REFERENCES, "");
 
@@ -376,7 +390,8 @@ class ContentDecoder {
         }
         key = Nip19.decode(key);
         handledStr = _closeHandledStr(handledStr, inlines);
-        _closeInlines(inlines, list, textOnTap: textOnTap);
+        _closeInlines(inlines, list,
+              textOnTap: textOnTap, selectable: selectable);
         var widget = EventQuoteComponent(
           id: key,
           showVideo: showVideo,
@@ -406,7 +421,8 @@ class ContentDecoder {
         if (nevent != null) {
           // block
           handledStr = _closeHandledStr(handledStr, inlines);
-          _closeInlines(inlines, list, textOnTap: textOnTap);
+          _closeInlines(inlines, list,
+              textOnTap: textOnTap, selectable: selectable);
           var widget = EventQuoteComponent(
             id: nevent.id,
             showVideo: showVideo,
@@ -421,7 +437,8 @@ class ContentDecoder {
           if (StringUtil.isNotBlank(naddr.id) && naddr.kind == Nip01Event.kTextNodeKind) {
             // block
             handledStr = _closeHandledStr(handledStr, inlines);
-            _closeInlines(inlines, list, textOnTap: textOnTap);
+            _closeInlines(inlines, list,
+              textOnTap: textOnTap, selectable: selectable);
             var widget = EventQuoteComponent(
               id: naddr.id,
               showVideo: showVideo,
@@ -449,7 +466,8 @@ class ContentDecoder {
   }
 
   static String handleHttpLink(String subStr, bool showImage, List<String> imageList, bool imageListMode, ContentDecoderInfo decodeInfo, String handledStr,
-      List<dynamic> inlines, List<Widget> list, Function? textOnTap, bool showVideo, bool showLinkPreview) {
+      List<dynamic> inlines, List<Widget> list, Function? textOnTap, bool showVideo, bool showLinkPreview,
+      {bool selectable = false}) {
     // link, image, video etc
     var pathType = getPathType(subStr);
     if (pathType == "image") {
@@ -500,7 +518,8 @@ class ContentDecoder {
         } else {
           // // block
           handledStr = _closeHandledStr(handledStr, inlines);
-          _closeInlines(inlines, list, textOnTap: textOnTap);
+          _closeInlines(inlines, list,
+              textOnTap: textOnTap, selectable: selectable);
 
           var imageIndex = imageList.length - 1;
           var imageWidget = ContentImageComponent(
@@ -520,7 +539,8 @@ class ContentDecoder {
       if (showVideo && !PlatformUtil.isPC()) {
         // block
         handledStr = _closeHandledStr(handledStr, inlines);
-        _closeInlines(inlines, list, textOnTap: textOnTap);
+        _closeInlines(inlines, list,
+              textOnTap: textOnTap, selectable: selectable);
         var w = ContentVideoComponent(url: subStr);
         list.add(w);
       } else {
@@ -538,7 +558,8 @@ class ContentDecoder {
       } else {
         // block
         handledStr = _closeHandledStr(handledStr, inlines);
-        _closeInlines(inlines, list, textOnTap: textOnTap);
+        _closeInlines(inlines, list,
+              textOnTap: textOnTap, selectable: selectable);
         // if (!PlatformUtil.isPC() &&
         //     (subStr.contains("youtube.com") ||
         //         subStr.contains("youtu.be"))) {
@@ -593,7 +614,10 @@ class LineTranslateComponent extends StatefulWidget {
 
   Function? textOnTap;
 
-  LineTranslateComponent(this.inlines, {this.textOnTap});
+  bool selectable;
+
+  LineTranslateComponent(this.inlines,
+      {this.textOnTap, this.selectable = false});
 
   @override
   State<StatefulWidget> createState() {
@@ -616,18 +640,11 @@ class _LineTranslateComponent extends CustState<LineTranslateComponent> {
 
   @override
   Widget doBuild(BuildContext context) {
-    var _settingProvider = Provider.of<SettingProvider>(context);
     var themeData = Theme.of(context);
     var smallTextSize = themeData.textTheme.bodySmall!.fontSize;
     var fontSize = themeData.textTheme.bodyMedium!.fontSize;
     var iconWidgetWidth = fontSize! + 4;
     var hintColor = themeData.hintColor;
-
-    if (isInited) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        checkAndTranslate();
-      });
-    }
 
     List<InlineSpan> spans = [];
 
@@ -700,14 +717,21 @@ class _LineTranslateComponent extends CustState<LineTranslateComponent> {
       }
     }
 
-    return SelectableText.rich(
-      TextSpan(children: spans),
-      onTap: () {
-        if (widget.textOnTap != null) {
-          widget.textOnTap!();
-        }
-      },
-    );
+    final textOnTap = widget.textOnTap;
+    if (widget.selectable) {
+      return SelectableText.rich(
+        TextSpan(children: spans),
+        onTap: textOnTap == null ? null : () => textOnTap(),
+      );
+    }
+    // SelectableText is an EditableText (focus node, cursor ticker,
+    // scrollable, a platform call for Live Text) per paragraph: costly to
+    // build and dispose while notes scroll in and out of a list
+    final text = Text.rich(TextSpan(children: spans));
+    if (textOnTap == null) {
+      return text;
+    }
+    return GestureDetector(onTap: () => textOnTap(), child: text);
   }
 
   @override

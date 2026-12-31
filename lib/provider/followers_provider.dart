@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:ndk/ndk.dart';
 import 'package:ndk/entities.dart';
 import 'package:yana/main.dart';
+import 'package:yana/nostr/relay_connections.dart';
 import 'package:ndk/domain_layer/entities/contact_list.dart';
 
 class FollowersProvider extends ChangeNotifier {
@@ -28,7 +29,12 @@ class FollowersProvider extends ChangeNotifier {
     _followersSubscription = ndk.requests.subscription(
       name: "followers-provider",
       filters: [filter],
-      explicitRelays: ndk.relays.globalState.relays.keys,
+      // contact lists are on the outboxes of the followers, who are unknown:
+      // ask every relay in use, not only the inboxes gossip would pick
+      explicitRelays: {
+        ...RelayConnections.connectedUrls,
+        ...?myReadRelayHints,
+      },
     );
     _followersSubscription!.stream.listen((event) {
       var oldEvent = _followedMap[event.pubKey];

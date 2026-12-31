@@ -38,17 +38,15 @@ class Uploader {
 
   static Future<List<String?>> pick(BuildContext context) async {
     if (PlatformUtil.isPC() || PlatformUtil.isWeb()) {
-      FilePickerResult? result = await FilePicker.platform.pickFiles();
-
-      if (result != null) {
-        if (PlatformUtil.isWeb() && result.files.single.bytes != null) {
-          return [BASE64.toBase64(result.files.single.bytes!)];
-        }
-
-        return [result.files.single.path];
+      final files = await FilePicker.pickFiles();
+      if (files.isEmpty) {
+        return [];
       }
-
-      return [];
+      final file = files.single;
+      if (PlatformUtil.isWeb()) {
+        return [BASE64.toBase64(await file.readAsBytes())];
+      }
+      return [file.path];
     }
     final ImagePicker picker = ImagePicker();
     final result = await picker.pickMultiImage();

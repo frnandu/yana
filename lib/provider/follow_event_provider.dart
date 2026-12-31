@@ -41,8 +41,7 @@ class FollowEventProvider extends ChangeNotifier
   Future<void> loadCachedFeed() async {
     if (contactListProvider == null) return;
     List<String> contactsForFeed = await contactListProvider!.contacts();
-    List<Nip01Event>? cachedEvents = await cacheManager.loadEvents(
-        pubKeys: contactsForFeed, kinds: queryEventKinds());
+    List<Nip01Event> cachedEvents = await _loadNewestCached(contactsForFeed);
     print("FOLLOW loaded ${cachedEvents.length} events from cache DB");
     onEvents(cachedEvents, saveToCache: false);
     // if (postsBox.newestEvent != null) {
@@ -53,6 +52,30 @@ class FollowEventProvider extends ChangeNotifier
     //   DateTime? a = DateTime.fromMillisecondsSinceEpoch(postsAndRepliesBox.newestEvent!.createdAt * 1000);
     //   print("   newest REPLY date is $a");
     // }
+  }
+
+  /// How many cached posts the feed starts with. Older ones are read from
+  /// the cache again when scrolling down, as the queries for older posts read
+  /// the cache first.
+  static const int _cachedFeedSize = 300;
+
+  /// The newest cached posts of [authors], at most [_cachedFeedSize].
+  ///
+  /// Asks for the last day first, then for longer: loading every cached post
+  /// takes seconds once the cache holds tens of thousands, and blocks the
+  /// start of the app while it runs.
+  Future<List<Nip01Event>> _loadNewestCached(List<String> authors) async {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    List<Nip01Event> events = [];
+    for (final days in const [1, 7, 30]) {
+      events = await cacheManager.loadEvents(
+          pubKeys: authors,
+          kinds: queryEventKinds(),
+          since: now - days * 24 * 60 * 60,
+          limit: _cachedFeedSize);
+      if (events.length >= _cachedFeedSize) break;
+    }
+    return events;
   }
 
   Future<void> startSubscriptions() async {
@@ -98,6 +121,7 @@ class FollowEventProvider extends ChangeNotifier
     subscribe(fallbackTags: FALLBACK_TAGS_FOR_EMPTY_CONTACT_LIST);
 
     followNewEventProvider?.clearPosts();
+    notifyListeners();
   }
 
   void refreshReplies() {
@@ -111,6 +135,7 @@ class FollowEventProvider extends ChangeNotifier
     subscribe(fallbackTags: FALLBACK_TAGS_FOR_EMPTY_CONTACT_LIST);
 
     followNewEventProvider?.clearReplies();
+    notifyListeners();
   }
 
   int lastTime() {
@@ -179,18 +204,11 @@ class FollowEventProvider extends ChangeNotifier
     // if (communities.isNotEmpty) {
     //   filter.aTags = communities;
     // }
-    if (settingProvider.gossip == 1 && feedRelaySet != null) {
-      await ndk.relays.reconnectRelays(feedRelaySet!.urls);
-    } else {
-      await ndk.relays.reconnectRelays(myInboxRelaySet!.urls);
-    }
     subscription = ndk.requests.subscription(
         name: "feed-sub",
         filters: [filter],
-        relaySet: (feedRelaySet != null && settingProvider.gossip == 1)
-            ? feedRelaySet!
-            : myInboxRelaySet!);
-    // splitRequestsByPubKeyMappings: settingProvider.gossip == 1);
+        // gossip reads the contacts from their outboxes
+        hintedRelays: myReadRelayHints);
     subscription!.stream.listen((event) {
       onEvent(event);
     });
@@ -273,18 +291,11 @@ class FollowEventProvider extends ChangeNotifier
         filter.since = event.createdAt - 60 * 60 * 24;
       }
     }
-    if (settingProvider.gossip == 1 && feedRelaySet != null) {
-      await ndk.relays.reconnectRelays(feedRelaySet!.urls);
-    } else {
-      await ndk.relays.reconnectRelays(myInboxRelaySet!.urls);
-    }
 
     ndk.requests
         .query(
             filters: [filter],
-            relaySet: (feedRelaySet != null && settingProvider.gossip == 1)
-                ? feedRelaySet!
-                : myInboxRelaySet!)
+            hintedRelays: myReadRelayHints)
         .stream
         .listen((event) {
           onEvent(event);
@@ -300,7 +311,7 @@ class FollowEventProvider extends ChangeNotifier
                   until: until,
                   limit: 100)
             ],
-            relaySet: myInboxRelaySet!)
+            hintedRelays: myReadRelayHints)
         .stream
         .listen((event) {
       onEvent(event);
@@ -315,7 +326,7 @@ class FollowEventProvider extends ChangeNotifier
                   until: until,
                   limit: 100)
             ],
-            relaySet: myInboxRelaySet!)
+            hintedRelays: myReadRelayHints)
         .stream
         .listen((event) {
       onEvent(event);
@@ -330,7 +341,7 @@ class FollowEventProvider extends ChangeNotifier
                   until: until,
                   limit: 100)
             ],
-            relaySet: myInboxRelaySet!)
+            hintedRelays: myReadRelayHints)
         .stream
         .listen((event) {
       onEvent(event);
@@ -464,8 +475,25 @@ class FollowEventProvider extends ChangeNotifier
         //     });
         //   });
       }
-      notifyListeners();
+      _scheduleNotify();
     }
+  }
+
+  Timer? _notifyTimer;
+
+  /// Events stream in one by one: rebuild the feed at most every 250 ms
+  /// instead of once per event.
+  void _scheduleNotify() {
+    _notifyTimer ??= Timer(const Duration(milliseconds: 250), () {
+      _notifyTimer = null;
+      notifyListeners();
+    });
+  }
+
+  @override
+  void dispose() {
+    _notifyTimer?.cancel();
+    super.dispose();
   }
 
   void setPostsTimestampToNewestAndSave() {

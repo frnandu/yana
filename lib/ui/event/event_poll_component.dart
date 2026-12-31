@@ -1,6 +1,6 @@
 import 'package:convert/convert.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
-import 'package:ndk/domain_layer/entities/nip_01_event.dart';
+import 'package:ndk_core/domain_layer/entities/nip_01_event.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 

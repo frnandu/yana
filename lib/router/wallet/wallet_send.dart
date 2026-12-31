@@ -135,8 +135,8 @@ class _WalletSendRouter extends State<WalletSendRouter> {
     if (!scanning) {
       list.addAll(inputWidgets());
     }
-    var scanArea = (MediaQuery.of(context).size.width < 400 ||
-            MediaQuery.of(context).size.height < 400)
+    var scanArea = (MediaQuery.sizeOf(context).width < 400 ||
+            MediaQuery.sizeOf(context).height < 400)
         ? 150.0
         : 350.0;
 

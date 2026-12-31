@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:amberflutter/amberflutter.dart';
 import 'package:awesome_notifications/awesome_notifications.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,22 +16,23 @@ import 'package:get_time_ago/get_time_ago.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:ndk/config/bootstrap_relays.dart';
+import 'package:ndk_core/config/bootstrap_relays.dart';
 import 'package:ndk/entities.dart';
-import 'package:ndk/ndk.dart';
-import 'package:ndk/shared/helpers/relay_helper.dart';
-import 'package:ndk_amber/data_layer/data_sources/amber_flutter.dart';
-import 'package:ndk_amber/data_layer/repositories/signers/amber_event_signer.dart';
+import 'package:ndk/ndk.dart' hide Nip19;
+import 'package:ndk_core/shared/helpers/relay_helper.dart';
+import 'package:ndk_flutter/ndk_flutter.dart'
+    show NdkEventVerifier, Nip55Signer;
 import 'package:ndk_objectbox/data_layer/db/object_box/db_object_box.dart';
-import 'package:ndk_rust_verifier/ndk_rust_verifier.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:protocol_handler/protocol_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart'; // Added for SingleChildWidget
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sizer/sizer.dart';
-import 'package:window_manager/window_manager.dart';
-import 'package:yana/nostr/nip07/extension_event_signer.dart';
+// 0.5.x API bridge; port to the native window_manager API (package:window_manager/window_manager.dart) later
+import 'package:window_manager/legacy.dart';
+import 'package:yana/utils/base.dart' show createEventSignerForCurrentKey;
+import 'package:yana/provider/relay_info_cache.dart';
 import 'package:yana/nostr/nip19/nip19.dart';
 import 'package:yana/nostr/nip19/nip19_tlv.dart';
 import 'package:yana/provider/badge_definition_provider.dart';
@@ -108,6 +108,8 @@ import 'utils/locale_util.dart';
 import 'utils/media_data_cache.dart';
 import 'utils/string_util.dart';
 import 'utils/theme_style.dart';
+import 'package:yana/nostr/relay_connections.dart';
+import 'package:yana/nostr/relay_usage.dart';
 
 late SharedPreferences sharedPreferences;
 
@@ -140,6 +142,7 @@ late RelayProvider relayProvider;
 late FilterProvider filterProvider;
 
 late LinkPreviewDataProvider linkPreviewDataProvider;
+final RelayInfoCache relayInfoCache = RelayInfoCache();
 
 late BadgeDefinitionProvider badgeDefinitionProvider;
 
@@ -169,16 +172,48 @@ AppLifecycleState appState = AppLifecycleState.resumed;
 
 EventSigner? get loggedUserSigner => ndk.accounts.getLoggedAccount()?.signer;
 
-AmberFlutterDS amberFlutterDS = AmberFlutterDS(Amberflutter());
 late CacheManager cacheManager;
 final logLevel = Logger.logLevels.error;
-final eventVerifier = RustEventVerifier();
+final eventVerifier = NdkEventVerifier();
+
+/// Outbox/inbox ("gossip") routing for requests and broadcasts that name no
+/// relays: what people wrote is read from their outboxes, what mentions them
+/// from their inboxes, and events are published to the author's outboxes and
+/// the inboxes of those they are meant for. Relay lists come from the NDK
+/// cache; missing ones are looked up on the discovery relays.
+///
+/// The precomputed strategy keeps the relays it picked for each person (for a
+/// day, or until one fails), so the feed and other repeated requests for the
+/// same people share connections instead of being routed anew each time. It
+/// saves the picks in the cache and starts with them after a restart, so the
+/// feed connects at once instead of first picking relays again; cached relay
+/// lists are used right away and newer ones are looked up in the background.
+// ignore: experimental_member_use
+final gossip = Gossip(
+  discoveryRelays: DEFAULT_BOOTSTRAP_RELAYS,
+  // ignore: experimental_member_use
+  strategy: PrecomputedStrategy(),
+);
+
+/// The request routing of [gossip], recording which relays it reads which
+/// people from, for the relays screen.
+final relayUsage = RelayUsage(gossip.requestRouting);
+
 Ndk ndk =
 //Ndk.emptyBootstrapRelaysConfig();// = Ndk(
     Ndk(
   NdkConfig(
       eventVerifier: eventVerifier,
       cache: cacheManager,
+      // event-driven request and broadcast pipelines instead of the engine
+      useRequestPipeline: true,
+      requestRoutingPolicy: relayUsage,
+      // ignore: experimental_member_use
+      useBroadcastPipeline: true,
+      // ignore: experimental_member_use
+      broadcastRoutingPolicy: gossip.broadcastRouting,
+      // ignore: experimental_member_use
+      retryRoutedBroadcasts: true,
       // eventOutFilters: [filterProvider],
       userAgent: "Yana/${packageInfo.version}",
       logLevel: logLevel),
@@ -186,8 +221,12 @@ Ndk ndk =
 
 late bool isExternalSignerInstalled;
 
-RelaySet? feedRelaySet;
 RelaySet? myInboxRelaySet;
+
+/// The relays the logged in user reads from (NIP-65), as hints for requests.
+/// Gossip asks them for what it cannot tie to anybody's relays, such as
+/// hashtags, communities or events named only by their id.
+List<String>? get myReadRelayHints => myInboxRelaySet?.urls.toList();
 RelaySet? myOutboxRelaySet;
 
 List<String> searchRelays = [];
@@ -465,28 +504,30 @@ Future<void> initRelays({bool newKey = false}) async {
   //     duration: const Duration(seconds: 15),
   //     maskType: EasyLoadingMaskType.black);
 
-  ndk.lists.getSingleNip51List(Nip51List.kMute, loggedUserSigner!).then(
+  ndk.lists.getSingleNip51List(Nip51List.kMute).then(
     (list) {
       filterProvider.muteList = list;
       //ndk.relays.eventFilters.add(filterProvider);
-      ndk.relays.globalState.blockedRelays = {};
+      // in place: the request and broadcast pipelines hold this set
+      ndk.relays.globalState.blockedRelays.clear();
       ndk.lists
-          .getSingleNip51List(Nip51List.kBlockedRelays, loggedUserSigner!)
+          .getSingleNip51List(Nip51List.kBlockedRelays)
           .then(
         (blockedRelays) {
           if (blockedRelays != null) {
-            ndk.relays.globalState.blockedRelays =
-                blockedRelays.allRelays.toSet();
+            ndk.relays.globalState.blockedRelays
+              ..clear()
+              ..addAll(blockedRelays.allRelays);
             relayProvider.notifyListeners();
           }
           searchRelays = [];
           ndk.lists
-              .getSingleNip51List(Nip51List.kSearchRelays, loggedUserSigner!)
+              .getSingleNip51List(Nip51List.kSearchRelays)
               .then((searchRelaySet) {
             if (searchRelaySet != null) {
               searchRelays = searchRelaySet.allRelays;
               for (var url in searchRelays) {
-                ndk.relays.reconnectRelay(url,
+                RelayConnections.preconnectOne(url,
                     connectionSource: ConnectionSource.nip51Search);
               }
               relayProvider.notifyListeners();
@@ -506,44 +547,14 @@ Future<void> initRelays({bool newKey = false}) async {
       ? await ndk.follows.getContactList(loggedUserSigner!.getPublicKey())
       : null;
   if (contactList != null) {
-    for (var element in contactList.contacts) {
-      metadataProvider.getMetadata(element);
-    }
-
     print("Loaded ${contactList.contacts.length} contacts...");
-    if (settingProvider.gossip == 1) {
-      feedRelaySet = await cacheManager.loadRelaySet(
-          "feed", loggedUserSigner!.getPublicKey());
-      if (feedRelaySet == null) {
-        // EasyLoading.showToast(
-        //     "Calculating feed relays from contact's outboxes...",
-        //     dismissOnTap: true,
-        //     duration: const Duration(seconds: 15),
-        //     maskType: EasyLoadingMaskType.black);
-
-        feedRelaySet = await ndk.relaySets.calculateRelaySet(
-            name: "feed",
-            ownerPubKey: loggedUserSigner!.getPublicKey(),
-            pubKeys: contactList.contacts,
-            direction: RelayDirection.outbox,
-            relayMinCountPerPubKey: settingProvider.followeesRelayMinCount);
-        await cacheManager.saveRelaySet(feedRelaySet!);
-      } else {
-        final startTime = DateTime.now();
-        print("connecting ${feedRelaySet!.relaysMap.length} relays");
-        List<bool> connected = await Future.wait(feedRelaySet!.relaysMap.keys
-            .map((url) => ndk.relays.reconnectRelay(url,
-                connectionSource: ConnectionSource.unknown)));
-        final endTime = DateTime.now();
-        final duration = endTime.difference(startTime);
-        print(
-            "CONNECTED ${connected.where((element) => element).length} , ${connected.where((element) => !element).length} FAILED took ${duration.inMilliseconds} ms");
-      }
-    }
   }
   // await EasyLoading.dismiss();
 
   followEventProvider?.startSubscriptions();
+  if (contactList != null) {
+    metadataProvider.preload(contactList.contacts);
+  }
   if (AppFeatures.enableNotifications && notificationsProvider != null) {
     notificationsProvider?.loadCached().then(
       (value) {
@@ -572,20 +583,20 @@ Future<List<String>> getInboxRelays(String pubKey) async {
   return urlsToBroadcast;
 }
 
-Future<List<String>> broadcastUrls(String? reactionInboxPubKey) async {
-  List<String> urlsToBroadcast = [];
-  if (settingProvider.inboxForReactions == 1 && reactionInboxPubKey != null) {
-    urlsToBroadcast = await getInboxRelays(reactionInboxPubKey);
-    if (urlsToBroadcast.length > settingProvider.broadcastToInboxMaxCount) {
-      urlsToBroadcast = urlsToBroadcast
-          .take(settingProvider.broadcastToInboxMaxCount)
-          .toList();
+/// The outboxes of the logged in user and the inboxes of [recipient], for what
+/// has to name its relays: private events such as NIP-04 direct messages,
+/// which gossip routing leaves out, and the relays of zap requests.
+///
+/// Public events are published without naming relays: gossip routes them.
+Future<List<String>> myOutboxesAndInboxesOf(String? recipient) async {
+  final relays = <String>{...?myOutboxRelaySet?.urls};
+  if (recipient != null) {
+    for (final url in await getInboxRelays(recipient)) {
+      relays.add(cleanRelayUrl(url) ?? url);
     }
   }
-  if (urlsToBroadcast.isEmpty) {
-    urlsToBroadcast = myOutboxRelaySet!.urls.toList();
-  }
-  return urlsToBroadcast;
+  relays.removeWhere(ndk.relays.globalState.blockedRelays.contains);
+  return relays.toList();
 }
 
 void createMyRelaySets(UserRelayList userRelayList) {
@@ -697,6 +708,7 @@ Future<void> main() async {
   var metadataTask = MetadataProvider.getInstance();
   var futureResultList = await Future.wait([settingTask, metadataTask]);
   settingProvider = futureResultList[0] as SettingProvider;
+  relayUsage.coverage = settingProvider.gossipRelaysPerPubkey;
   metadataProvider = futureResultList[1] as MetadataProvider;
 
   if (AppFeatures.enableSocial) {
@@ -776,24 +788,19 @@ Future<void> main() async {
     print(e);
   }
 
-  final amber = Amberflutter();
   isExternalSignerInstalled =
-      Platform.isAndroid && await amber.isAppInstalled();
+      Platform.isAndroid && await const Nip55Signer().isAppInstalled();
 
   String? key = settingProvider.key;
   if (StringUtil.isNotBlank(key)) {
     bool isPrivate = settingProvider.isPrivateKey;
     String publicKey = isPrivate ? getPublicKey(key!) : key!;
-    EventSigner? eventSigner;
-    if (settingProvider.isExternalSignerKey && isExternalSignerInstalled) {
-      eventSigner = AmberEventSigner(
-          publicKey: publicKey, amberFlutterDS: amberFlutterDS);
-    } else {
-      eventSigner = isPrivate || !PlatformUtil.isWeb()
-          ? Bip340EventSigner(
-              privateKey: isPrivate ? key : null, publicKey: publicKey)
-          : Nip07EventSigner(await js.getPublicKeyAsync());
-    }
+    // An external signer account falls back to read-only if its signer app is gone.
+    EventSigner eventSigner =
+        settingProvider.isExternalSignerKey && isExternalSignerInstalled
+            ? createEventSignerForCurrentKey()
+            : Bip340EventSigner(
+                privateKey: isPrivate ? key : null, publicKey: publicKey);
     ndk.accounts.loginExternalSigner(signer: eventSigner);
   }
   if (loggedUserSigner == null && !AppFeatures.isWalletOnly) {
@@ -1651,6 +1658,7 @@ class _MyApp extends State<MyApp>
       ListenableProvider<SingleEventProvider>.value(value: singleEventProvider),
       ListenableProvider<RelayProvider>.value(value: relayProvider),
       ListenableProvider<FilterProvider>.value(value: filterProvider),
+      ListenableProvider<RelayInfoCache>.value(value: relayInfoCache),
       ListenableProvider<LinkPreviewDataProvider>.value(
           value: linkPreviewDataProvider),
       ListenableProvider<BadgeDefinitionProvider>.value(
@@ -1961,31 +1969,12 @@ class _MyApp extends State<MyApp>
     }
 
     if (StringUtil.isNotBlank(localeName)) {
-      if (GetTimeAgoSupportLocale.containsKey(localeName)) {
-        GetTimeAgo.setDefaultLocale(localeName!);
+      if (GetTimeAgo.isSupported(localeName!)) {
+        GetTimeAgo.defaults = GetTimeAgo.defaults.copyWith(locale: localeName!);
       } else if (localeName == "zh_tw") {
-        GetTimeAgo.setDefaultLocale("zh_tr");
+        GetTimeAgo.defaults = GetTimeAgo.defaults.copyWith(locale: "zh_tr");
       }
     }
   }
 }
 
-final Map<String, int> GetTimeAgoSupportLocale = {
-  'ar': 1,
-  'en': 1,
-  'es': 1,
-  'fr': 1,
-  'hi': 1,
-  'pt': 1,
-  'br': 1,
-  'zh': 1,
-  'zh_tr': 1,
-  'ja': 1,
-  'oc': 1,
-  'ko': 1,
-  'de': 1,
-  'id': 1,
-  'tr': 1,
-  'ur': 1,
-  'vi': 1,
-};

@@ -1,4 +1,4 @@
-import 'package:ndk/domain_layer/entities/nip_01_event.dart';
+import 'package:ndk_core/domain_layer/entities/nip_01_event.dart';
 
 import '../../utils/string_util.dart';
 import '../event_kind.dart' as kind;

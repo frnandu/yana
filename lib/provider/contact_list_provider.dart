@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:ndk/domain_layer/entities/contact_list.dart';
-import 'package:ndk/domain_layer/entities/nip_01_event.dart';
+import 'package:ndk_core/domain_layer/entities/nip_01_event.dart';
 import 'package:flutter/material.dart';
 import 'package:yana/router/tag/topic_map.dart';
 
@@ -78,14 +78,14 @@ class ContactListProvider extends ChangeNotifier {
 
   Future<void> addContact(String contact) async {
     await ndk.follows
-        .broadcastAddContact(contact, customRelays: myOutboxRelaySet!.urls);
+        .broadcastAddContact(contact);
 
     notifyListeners();
   }
 
   Future<void> removeContact(String pubKey) async {
     await ndk.follows.broadcastRemoveContact(
-        pubKey, customRelays: myOutboxRelaySet!.urls);
+        pubKey);
     notifyListeners();
   }
 
@@ -135,13 +135,13 @@ class ContactListProvider extends ChangeNotifier {
 
   Future<void> addTag(String tag) async {
     await ndk.follows
-        .broadcastAddFollowedTag(tag, customRelays: myOutboxRelaySet!.urls);
+        .broadcastAddFollowedTag(tag);
     notifyListeners();
   }
 
   Future<void> removeTag(String tag) async {
     await ndk.follows.broadcastRemoveFollowedTag(
-        tag, customRelays: myOutboxRelaySet!.urls);
+        tag);
     notifyListeners();
   }
 
@@ -160,13 +160,13 @@ class ContactListProvider extends ChangeNotifier {
 
   void addCommunity(String tag) async {
     await ndk.follows.broadcastAddFollowedCommunity(
-        tag, customRelays: myOutboxRelaySet!.urls);
+        tag);
     notifyListeners();
   }
 
   void removeCommunity(String tag) async {
     await ndk.follows.broadcastRemoveFollowedCommunity(
-        tag, customRelays: myOutboxRelaySet!.urls);
+        tag);
     notifyListeners();
   }
 }

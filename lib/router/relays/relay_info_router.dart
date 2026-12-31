@@ -1,11 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:ndk/domain_layer/entities/metadata.dart';
-import 'package:ndk/domain_layer/entities/relay.dart';
-import 'package:ndk/domain_layer/entities/relay_info.dart';
+import '../../ui/metadata_builder.dart';
+import 'package:ndk_core/domain_layer/entities/connection_source.dart';
+import 'package:ndk_core/domain_layer/entities/relay.dart';
+import 'package:ndk_core/domain_layer/entities/relay_connectivity.dart';
+import 'package:ndk_core/domain_layer/entities/relay_info.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:yana/main.dart';
-import 'package:yana/provider/metadata_provider.dart';
 import 'package:yana/ui/name_component.dart';
 import 'package:go_router/go_router.dart';
 import 'package:yana/utils/base.dart';
@@ -29,24 +29,36 @@ class _RelayInfoRouter extends State<RelayInfoRouter> {
 
   RelayInfo? relayInfo;
 
+  bool _requested = false;
+
   @override
   Widget build(BuildContext context) {
     var themeData = Theme.of(context);
     var titleFontSize = themeData.textTheme.bodyLarge!.fontSize;
 
-    var relayItf = GoRouterState.of(context).extra;
-    if (relayItf == null || relayItf is! Relay) {
+    var routerState = GoRouterState.of(context);
+    var relayItf = routerState.extra;
+    String? relayUrl = switch (relayItf) {
+      Relay r => r.url,
+      RelayConnectivity c => c.url,
+      String u => u,
+      _ => routerState.uri.queryParameters['url'],
+    };
+    if (relayUrl == null) {
       context.pop();
       return Container();
     }
 
-    var relay = relayItf;
+    var relay = Relay(url: relayUrl, connectionSource: ConnectionSource.explicit);
 
-    if (relayInfo == null) {
-      RelayInfo.get(relay.url).then((info) {
-        setState(() {
-          relayInfo = info;
-        });
+    if (relayInfo == null && !_requested) {
+      _requested = true;
+      relayInfoCache.fetch(relay.url).then((info) {
+        if (mounted) {
+          setState(() {
+            relayInfo = info;
+          });
+        }
       });
     }
     // relayInfo = relay.info;
@@ -57,14 +69,14 @@ class _RelayInfoRouter extends State<RelayInfoRouter> {
 
     List<Widget> list = [];
     Widget imageWidget;
-    String? icon;
+    String icon;
     if (relay.url.startsWith("wss://relay.damus.io")) {
       icon = "https://damus.io/img/logo.png";
     } else if (relay.url.startsWith("wss://relay.snort.social")) {
       icon = "https://snort.social/favicon.ico";
     } else {
       icon = relayInfo != null && StringUtil.isNotBlank(relayInfo!.icon)
-          ? relayInfo!.icon
+          ? relayInfo!.icon!
           : StringUtil.robohash(HashUtil.md5(relay!.url));
     }
     imageWidget = CachedNetworkImage(
@@ -99,7 +111,7 @@ class _RelayInfoRouter extends State<RelayInfoRouter> {
               bottom: Base.BASE_PADDING,
               left: Base.BASE_PADDING),
           child: Text(
-            relayInfo!.name,
+            relayInfo!.name ?? relay.url,
             style: TextStyle(
               fontSize: titleFontSize,
               fontWeight: FontWeight.bold,
@@ -115,7 +127,7 @@ class _RelayInfoRouter extends State<RelayInfoRouter> {
       margin: const EdgeInsets.only(
           bottom: Base.BASE_PADDING, top: Base.BASE_PADDING),
       child: Text(
-        relayInfo!.description,
+        relayInfo!.description ?? "",
         maxLines: 3,
       ),
     ));
@@ -129,10 +141,9 @@ class _RelayInfoRouter extends State<RelayInfoRouter> {
       list.add(
         RelayInfoItemComponent(
             title: "Owner",
-            child: FutureBuilder<Metadata?>(
-                future: metadataProvider.getMetadata(relayInfo!.pubKey),
-                builder: (context, snapshot) {
-                  var metadata = snapshot.data;
+            child: MetadataBuilder(
+        pubkey: relayInfo!.pubKey!,
+        builder: (context, metadata) {
                   List<Widget> list = [];
 
                   Widget? imageWidget;
@@ -163,7 +174,7 @@ class _RelayInfoRouter extends State<RelayInfoRouter> {
                   list.add(Container(
                     margin: const EdgeInsets.only(left: Base.BASE_PADDING),
                     child: NameComponent(
-                      pubkey: relayInfo!.pubKey,
+                      pubkey: relayInfo!.pubKey!,
                       metadata: metadata,
                     ),
                   ));
@@ -180,35 +191,43 @@ class _RelayInfoRouter extends State<RelayInfoRouter> {
       );
     }
 
-    list.add(RelayInfoItemComponent(
-      title: "Contact",
-      child: SelectableText(relayInfo!.contact),
-    ));
+    final contact = relayInfo!.contact;
+    if (StringUtil.isNotBlank(contact)) {
+      list.add(RelayInfoItemComponent(
+        title: "Contact",
+        child: SelectableText(contact!),
+      ));
+    }
 
-    list.add(RelayInfoItemComponent(
-      title: "Soft",
-      child: GestureDetector(
-        onTap: () {
-          if (relayInfo!.software.startsWith("http")) {
-            WebViewRouter.open(context, relayInfo!.software);
-          }
-        },
-        child: Text(
-          relayInfo!.software,
-          style: TextStyle(
-            color: relayInfo!.software.startsWith("http")
-                ? themeData.primaryColor
-                : null,
-            // decoration: TextDecoration.underline,
+    final software = relayInfo!.software;
+    if (StringUtil.isNotBlank(software)) {
+      list.add(RelayInfoItemComponent(
+        title: "Soft",
+        child: GestureDetector(
+          onTap: () {
+            if (software!.startsWith("http")) {
+              WebViewRouter.open(context, software);
+            }
+          },
+          child: Text(
+            software!,
+            style: TextStyle(
+              color: software.startsWith("http")
+                  ? themeData.primaryColor
+                  : null,
+            ),
           ),
         ),
-      ),
-    ));
+      ));
+    }
 
-    list.add(RelayInfoItemComponent(
-      title: "Version",
-      child: SelectableText(relayInfo!.version),
-    ));
+    final version = relayInfo!.version;
+    if (StringUtil.isNotBlank(version)) {
+      list.add(RelayInfoItemComponent(
+        title: "Version",
+        child: SelectableText(version!),
+      ));
+    }
 
     List<Widget> nipWidgets = [];
     for (var nip in relayInfo!.nips) {

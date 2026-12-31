@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/event/event_widget_cache.dart';
 import 'package:flutter_list_view/flutter_list_view.dart';
 import 'package:provider/provider.dart';
 import 'package:visibility_detector/visibility_detector.dart';
@@ -8,7 +9,6 @@ import 'package:yana/provider/follow_event_provider.dart';
 import 'package:yana/ui/keep_alive_cust_state.dart';
 import 'package:yana/utils/platform_util.dart';
 
-import '../../i18n/i18n.dart';
 import '../../provider/follow_new_event_provider.dart';
 import '../../provider/setting_provider.dart';
 import '../../ui/event/event_list_component.dart';
@@ -29,9 +29,21 @@ class _FollowPostsAndRepliesRouter
     extends KeepAliveCustState<FollowPostsAndRepliesRouter> with LoadMoreEvent {
   FlutterListViewController _controller = FlutterListViewController();
 
+  final EventWidgetCache _itemCache = EventWidgetCache();
+
+  final FollowEventProvider? _followEventProvider = followEventProvider;
+
+  void _onEventsChanged() {
+    if (mounted) {
+      _itemCache.markEventsChanged();
+      setState(() {});
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _followEventProvider?.addListener(_onEventsChanged);
     bindLoadMoreScroll(_controller);
     _controller.addListener(() {
       followEventProvider?.setRepliesTimestampToNewestAndSave();
@@ -46,12 +58,14 @@ class _FollowPostsAndRepliesRouter
 
   @override
   void dispose() {
+    _followEventProvider?.removeListener(_onEventsChanged);
     super.dispose();
     followEventProvider?.setRepliesTimestampToNewestAndSave();
   }
 
   @override
   Widget doBuild(BuildContext context) {
+    _itemCache.beginBuild();
     var _settingProvider = Provider.of<SettingProvider>(context);
     // var _followEventProvider = Provider.of<FollowEventProvider>(context);
 
@@ -79,12 +93,23 @@ class _FollowPostsAndRepliesRouter
             delegate: FlutterListViewDelegate(
               (BuildContext context, int index) {
                 var event = events[index];
-                return EventListComponent(
-                  event: event,
-                  showVideo: _settingProvider.videoPreview == OpenStatus.OPEN,
+                return _itemCache.get(
+                  event.id,
+                  () => EventListComponent(
+                    key: ValueKey(event.id),
+                    event: event,
+                    showVideo:
+                        _settingProvider.videoPreview == OpenStatus.OPEN,
+                  ),
                 );
               },
               childCount: events.length,
+              // Notes from relays are merged into the list while it is read:
+              // keep the visible note in place when some land above it,
+              // instead of the whole feed jumping down.
+              onItemKey: (index) => events[index].id,
+              keepPosition: true,
+              preferItemHeight: 300,
             )));
 
     Widget ri = RefreshIndicator(

@@ -3,13 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:go_router/go_router.dart';
 import 'package:ndk/domain_layer/entities/metadata.dart';
-import 'package:ndk/domain_layer/entities/nip_01_event.dart';
-import 'package:ndk/domain_layer/entities/read_write.dart';
-import 'package:ndk/domain_layer/entities/relay_set.dart';
+import 'package:ndk_core/domain_layer/entities/nip_01_event.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:intl/intl.dart';
-import 'package:ndk/shared/helpers/relay_helper.dart';
 import 'package:pointycastle/ecc/api.dart';
 import 'package:yana/main.dart';
 import 'package:yana/nostr/nip172/community_id.dart';
@@ -364,68 +361,7 @@ class _EditorRouter extends CustState<EditorRouter> with EditorMixin {
         ),
         actions: [
           TextButton(
-            onPressed: () async {
-              Set<String> relays = {};
-              relays.addAll(myOutboxRelaySet!.urls.toList());
-              if (settingProvider.inboxForReactions == 1) {
-                List<String> pubKeys = widget.taggedPubKeys;
-                if (pubKeys.length == 1) {
-                  for (var element in (await getInboxRelays(pubKeys.first))) {
-                    String? cleanUrl = cleanRelayUrl(element);
-                    if (cleanUrl != null) {
-                      relays.add(cleanUrl);
-                    }
-                  }
-                } else if (pubKeys.isNotEmpty) {
-                  EasyLoading.show(
-                      status: 'Calculating inbox relays of participants...',
-                      maskType: EasyLoadingMaskType.black,
-                      dismissOnTap: true);
-                  RelaySet inboxRelaySet = await ndk.relaySets
-                      .calculateRelaySet(
-                          name: "replyInboxRelaySet",
-                          ownerPubKey: loggedUserSigner!.getPublicKey(),
-                          pubKeys: pubKeys,
-                          direction: RelayDirection.inbox,
-                          relayMinCountPerPubKey:
-                              settingProvider.broadcastToInboxMaxCount);
-                  inboxRelaySet.urls.forEach((element) {
-                    String? cleanUrl = cleanRelayUrl(element);
-                    if (cleanUrl != null) {
-                      relays.add(cleanUrl);
-                    }
-                  });
-
-                  relays.removeWhere((element) =>
-                      ndk.relays.globalState.blockedRelays.contains(element));
-                  EasyLoading.dismiss();
-                }
-              }
-              // relays.removeWhere((element) => cleanRelayUrl(element)==null);
-              List<String>? results = await showDialog(
-                context: context,
-                builder: (BuildContext context) {
-                  return MultiSelect(
-                    items: relays!.toList(),
-                    selectedItems: relays!
-                        .toList()
-                        .take(myOutboxRelaySet!.urls.length +
-                            settingProvider.broadcastToInboxMaxCount)
-                        .toList(),
-                    sending: false,
-                  );
-                },
-              );
-              if (results != null && results.isNotEmpty) {
-                // await showDialog(
-                //   context: context,
-                //   builder: (BuildContext context) {
-                //     return MultiSelect(items: results!, selectedItems: [], sending: true,);
-                //   },
-                // );
-                documentSave(broadcastRelays: results);
-              }
-            },
+            onPressed: documentSave,
             style: const ButtonStyle(),
             child: Text(
               s.Broadcast,
@@ -591,23 +527,15 @@ class _EditorRouter extends CustState<EditorRouter> with EditorMixin {
     return false;
   }
 
-  Future<void> documentSave({List<String>? broadcastRelays}) async {
+  Future<void> documentSave() async {
     bool reply = isReply();
-    if (broadcastRelays == null) {
-      if (reply) {
-        broadcastRelays = await broadcastUrls(getPubkey());
-      }
-    }
-    broadcastRelays ??= myOutboxRelaySet!.urls.toList();
-    // bool? result = await ConfirmDialog.show(context, "Confirm broadcast to ${broadcastRelays.length} outbox relays");
-    // if (result != null && result) {
     EasyLoading.showSuccess(
-        'Broadcasting to ${broadcastRelays.length} outbox relays...',
+        'Broadcasting...',
         maskType: EasyLoadingMaskType.black,
         dismissOnTap: true,
         duration: const Duration(seconds: 5));
     try {
-      var event = await doDocumentSave(broadcastRelays: broadcastRelays);
+      var event = await doDocumentSave();
       if (event == null) {
         EasyLoading.showError('Failed...');
         return;

@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../metadata_builder.dart';
+import 'package:ndk_core/data_layer/models/nip_01_event_model.dart';
 import 'package:ndk/entities.dart';
 import 'package:ndk/shared/nips/nip25/reactions.dart';
 import 'package:flutter/material.dart';
@@ -16,7 +18,6 @@ import '../../nostr/event_relation.dart';
 import '../../nostr/nip19/nip19.dart';
 import '../../nostr/nip19/nip19_tlv.dart';
 import '../../nostr/nip23/long_form_info.dart';
-import '../../provider/metadata_provider.dart';
 import '../../provider/setting_provider.dart';
 import '../../utils/base.dart';
 import '../../utils/base_consts.dart';
@@ -88,7 +89,11 @@ class EventMainComponent extends StatefulWidget {
     this.eventRelation,
     this.addDivider = true,
     this.highlight = false,
+    this.selectableText = false,
   });
+
+  /// Text can be selected (thread view); not in lists, where it is costly.
+  final bool selectableText;
 
   @override
   State<StatefulWidget> createState() {
@@ -99,7 +104,6 @@ class EventMainComponent extends StatefulWidget {
 class _EventMainComponent extends State<EventMainComponent> {
   bool showWarning = false;
   List<String> _imageLinks = [];
-  final GlobalKey _contentKey = GlobalKey();
   double textHeight = 0;
 
   bool _isExpanded = false;
@@ -155,17 +159,20 @@ class _EventMainComponent extends State<EventMainComponent> {
   //   }
   // }
 
+  /// Estimated height of [text], only to decide whether the note gets the
+  /// "Show more" button. Laying the whole text out a second time (as this
+  /// did with a TextPainter) cost as much as building the note.
   double _calculateTextHeight(String text) {
-    final TextPainter textPainter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: const TextStyle(color: Color(0xFFE1E8ED), fontSize: 17),
-      ),
-      maxLines: null,
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: MediaQuery.of(context).size.width - 60);
-
-    return textPainter.height;
+    const fontSize = 17.0;
+    const lineHeight = fontSize * 1.4;
+    final width = MediaQuery.sizeOf(context).width - 60;
+    // average glyph is about half the font size wide
+    final charsPerLine = (width / (fontSize * 0.5)).floor().clamp(1, 1000);
+    var lines = 0;
+    for (final line in text.split('\n')) {
+      lines += line.isEmpty ? 1 : (line.length / charsPerLine).ceil();
+    }
+    return lines * lineHeight;
   }
 
   @override
@@ -223,7 +230,7 @@ class _EventMainComponent extends State<EventMainComponent> {
         widget.event.content.contains("\"pubkey\"")) {
       try {
         var jsonMap = jsonDecode(widget.event.content);
-        repostEvent = Nip01Event.fromJson(jsonMap);
+        repostEvent = Nip01EventModel.fromJson(jsonMap);
 
         // set source to repost event
         if (repostEvent.id == eventRelation.rootId &&
@@ -667,37 +674,31 @@ class _EventMainComponent extends State<EventMainComponent> {
       showVideo: videoPreview,
       showLinkPreview: _settingProvider.linkPreview == OpenStatus.OPEN,
       imageListMode: widget.imageListMode,
+      selectable: widget.selectableText,
     );
     final imageHeight = _imageLinks.isEmpty ? 0 : 200; // Image height + spacing
     final totalHeight = textHeight + imageHeight;
 
     final shouldShowButton = totalHeight > _collapsedHeight + imageHeight;
 
+    var column = Column(
+        crossAxisAlignment: CrossAxisAlignment.start, children: content);
+    if (_isExpanded || !shouldShowButton) {
+      return SizedBox(width: double.maxFinite, child: column);
+    }
+
+    // collapsed long note: clip it at _collapsedHeight
     var main = SizedBox(
         width: double.maxFinite,
-        child: ConstrainedBox(
-            constraints: BoxConstraints(
-                // Only apply max height when not expanded AND content needs to be constrained
-                maxHeight: !_isExpanded && shouldShowButton
-                    ? _collapsedHeight
-                    : double.infinity),
-            child: ClipRect(
-                // Only clip when not expanded and should show button
-                clipBehavior: (!_isExpanded && shouldShowButton)
-                    ? Clip.hardEdge
-                    : Clip.none,
-                child: SingleChildScrollView(
-                  physics: NeverScrollableScrollPhysics(),
-                  child: Column(
-                      key: _contentKey,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: content),
-                  // content,
-                  // Column(
-                  //     crossAxisAlignment: CrossAxisAlignment.start,
-                  //     mainAxisSize: MainAxisSize.min,
-                  //     children: content,
-                ))));
+        height: _collapsedHeight,
+        child: ClipRect(
+          child: OverflowBox(
+            alignment: Alignment.topCenter,
+            minHeight: 0,
+            maxHeight: double.infinity,
+            child: column,
+          ),
+        ));
 
     return main;
   }
@@ -885,10 +886,9 @@ class _EventReplyingcomponent extends State<EventReplyingcomponent> {
         onTap: () {
           context.push(RouterPath.USER, extra: widget.pubkey);
         },
-        child: FutureBuilder<Metadata?>(
-            future: metadataProvider.getMetadata(widget.pubkey),
-            builder: (context, snapshot) {
-              var metadata = snapshot.data;
+        child: MetadataBuilder(
+        pubkey: widget.pubkey,
+        builder: (context, metadata) {
               var themeData = Theme.of(context);
               var hintColor = themeData.hintColor;
               var smallTextSize = themeData.textTheme.bodySmall!.fontSize;

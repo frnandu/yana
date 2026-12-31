@@ -6,7 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_spinkit/flutter_spinkit.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:yana/ui/symbols.dart';
+import 'package:ndk_core/data_layer/models/nip_01_event_model.dart';
 import 'package:ndk/entities.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -63,7 +64,6 @@ class _EventReactionsComponent extends State<EventReactionsComponent> {
 
   @override
   Widget build(BuildContext context) {
-    var _eventReactionsProvider = Provider.of<EventReactionsProvider>(context);
 
     var s = I18n.of(context);
     var themeData = Theme.of(context);
@@ -131,7 +131,7 @@ class _EventReactionsComponent extends State<EventReactionsComponent> {
               // )),
               Expanded(
                 child: PopupMenuButton<String>(
-                  tooltip: s.Repost,
+                  tooltip: "", // no Tooltip: each one adds a global pointer route, run on every touch event
                   itemBuilder: (context) {
                     return [
                       PopupMenuItem(
@@ -164,7 +164,7 @@ class _EventReactionsComponent extends State<EventReactionsComponent> {
               )),
               Expanded(
                 child: PopupMenuButton<int>(
-                  tooltip: "Zap",
+                  tooltip: "",
                   itemBuilder: (context) {
                     return [
                       PopupMenuItem(
@@ -270,7 +270,7 @@ class _EventReactionsComponent extends State<EventReactionsComponent> {
                     )
                   : Container(
                       child: PopupMenuButton<String>(
-                        tooltip: s.More,
+                        tooltip: "",
                         itemBuilder: (context) {
                           List<PopupMenuEntry<String>> list = [
                             PopupMenuItem(
@@ -381,7 +381,7 @@ class _EventReactionsComponent extends State<EventReactionsComponent> {
 
   void onPopupSelected(String value) async {
     if (value == "copyEvent") {
-      var text = jsonEncode(widget.event.toJson());
+      var text = jsonEncode(Nip01EventModel.fromEntity(widget.event).toJson());
       _doCopy(text);
     } else if (value == "copyPubkey") {
       var text = Nip19.encodePubKey(widget.event.pubKey);
@@ -396,57 +396,18 @@ class _EventReactionsComponent extends State<EventReactionsComponent> {
     } else if (value == "star") {
       // TODO star event
     } else if (value == "broadcast") {
-      Set<String> relays = {};
-      relays.addAll(myOutboxRelaySet!.urls.toList());
-      if (settingProvider.inboxForReactions == 1) {
-        List<String> pubKeys = widget.event.pTags;
-        if (pubKeys.length == 1) {
-          relays.addAll(await getInboxRelays(pubKeys.first));
-        } else if (pubKeys.isNotEmpty) {
-          EasyLoading.show(
-              status: 'Calculating inbox relays of participants...',
-              maskType: EasyLoadingMaskType.black,
-              dismissOnTap: true);
-          RelaySet inboxRelaySet = await ndk.relaySets.calculateRelaySet(
-              name: "replyInboxRelaySet",
-              ownerPubKey: loggedUserSigner!.getPublicKey(),
-              pubKeys: pubKeys,
-              direction: RelayDirection.inbox,
-              relayMinCountPerPubKey: settingProvider.broadcastToInboxMaxCount);
-          relays.addAll(inboxRelaySet.urls.toSet());
-          relays.removeWhere((element) =>
-              ndk.relays.globalState.blockedRelays.contains(element));
-          EasyLoading.dismiss();
-        }
-      }
-      List<String>? choosenRelays = await showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          return MultiSelect(
-            items: relays!.toList(),
-            selectedItems: relays!
-                .toList()
-                .take(myOutboxRelaySet!.urls.length +
-                    settingProvider.broadcastToInboxMaxCount)
-                .toList(),
-            sending: false,
-          );
-        },
-      );
-      if (choosenRelays != null && choosenRelays.isNotEmpty) {
-        // await showDialog(
-        //   context: context,
-        //   builder: (BuildContext context) {
-        //     return MultiSelect(items: results!, selectedItems: [], sending: true,);
-        //   },
-        // );
-        NdkBroadcastResponse response = ndk.broadcast
-            .broadcast(nostrEvent: widget.event, specificRelays: choosenRelays);
-        await response.broadcastDoneFuture;
-        // TODO check responses to see which relays successfull and which returned errors
-        widget.event.sources.addAll(choosenRelays);
-        cacheManager.saveEvent(widget.event);
-      }
+      // gossip routes it: the author's outboxes and the inboxes of those it is
+      // meant for
+      NdkBroadcastResponse response =
+          ndk.broadcast.broadcast(nostrEvent: widget.event);
+      final results = await response.broadcastDoneFuture;
+      final reached = [
+        for (final result in results)
+          if (result.broadcastSuccessful) result.relayUrl
+      ];
+      EasyLoading.showToast('Broadcast to ${reached.length} relays');
+      widget.event.sources.addAll(reached);
+      cacheManager.saveEvent(widget.event);
     } else if (value.startsWith("mute-")) {
       setState(() {
         muting = true;
@@ -455,7 +416,7 @@ class _EventReactionsComponent extends State<EventReactionsComponent> {
           Nip51List.kMute,
           Nip51List.kPubkey,
           widget.event.pubKey,
-          myOutboxRelaySet!.urls,
+          null,
           private: value == "mute-private");
       filterProvider.muteList = muteList;
       filterProvider.notifyListeners();
@@ -471,14 +432,9 @@ class _EventReactionsComponent extends State<EventReactionsComponent> {
         muting = true;
       });
 
-      Set<String> urlsToBroadcast = (await broadcastUrls(widget.event.pubKey))
-          .toSet()
-        ..addAll(widget.event.sources);
-      await ndk.relays.reconnectRelays(urlsToBroadcast);
-      await ndk!.broadcast.broadcastDeletion(
-          eventId: widget.event.id,
-          customRelays: urlsToBroadcast,
-          customSigner: loggedUserSigner!);
+      // gossip sends it where the deleted event was meant to go
+      await ndk.broadcast.broadcastDeletion(
+          eventId: widget.event.id, customSigner: loggedUserSigner!);
 
       followEventProvider?.deleteEvent(widget.event.id);
       if (AppFeatures.enableNotifications) {
@@ -576,7 +532,7 @@ class _EventReactionsComponent extends State<EventReactionsComponent> {
         if (widget.event.sources.isNotEmpty) {
           relayAddr = widget.event.sources[0];
         }
-        var content = jsonEncode(widget.event.toJson());
+        var content = jsonEncode(Nip01EventModel.fromEntity(widget.event).toJson());
 
         List<String> tag = ["e", widget.event.id];
         if (StringUtil.isNotBlank(relayAddr)) {
@@ -585,15 +541,12 @@ class _EventReactionsComponent extends State<EventReactionsComponent> {
         Nip01Event event = Nip01Event(
             pubKey: loggedUserSigner!.getPublicKey(),
             kind: EventKind.REPOST,
-            tags: [tag],
+            // NIP-18; the p tag also lets gossip reach the author's inboxes
+            tags: [tag, ["p", widget.event.pubKey]],
             content: content,
             createdAt: DateTime.now().millisecondsSinceEpoch ~/ 1000);
-        Iterable<String> urlsToBroadcast =
-            await broadcastUrls(widget.event.pubKey);
-        await ndk.relays.reconnectRelays(urlsToBroadcast);
-
-        NdkBroadcastResponse response = ndk.broadcast
-            .broadcast(nostrEvent: event, specificRelays: urlsToBroadcast);
+        NdkBroadcastResponse response =
+            ndk.broadcast.broadcast(nostrEvent: event);
         await response.broadcastDoneFuture;
         // TODO handle response success
         eventReactionsProvider.addRepost(widget.event.id);
@@ -607,24 +560,18 @@ class _EventReactionsComponent extends State<EventReactionsComponent> {
 
   void onLikeTap() async {
     if (loggedUserSigner!.canSign()) {
-      Iterable<String> urlsToBroadcast =
-          await broadcastUrls(widget.event.pubKey);
-      await ndk.relays.reconnectRelays(urlsToBroadcast);
-
       if (eventReactions?.myLikeEvents == null ||
           eventReactions!.myLikeEvents!.isEmpty) {
         // like
-        NdkBroadcastResponse response = ndk.broadcast.broadcastReaction(
-            eventId: widget.event.id, customRelays: urlsToBroadcast);
+        NdkBroadcastResponse response =
+            ndk.broadcast.broadcastReaction(eventId: widget.event.id);
         // if (await response.publishDone) {
         eventReactionsProvider.addLike(widget.event.id, response.publishEvent);
         // }
       } else {
         for (var event in eventReactions!.myLikeEvents!) {
           NdkBroadcastResponse response = ndk.broadcast.broadcastDeletion(
-              eventId: event.id,
-              customRelays: urlsToBroadcast,
-              customSigner: loggedUserSigner!);
+              eventId: event.id, customSigner: loggedUserSigner!);
           // if (await response.publishDone) {
           eventReactionsProvider.deleteLike(widget.event.id);
           // }

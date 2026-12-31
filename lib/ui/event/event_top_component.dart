@@ -1,13 +1,14 @@
 import 'dart:convert';
 
+import '../circle_network_image.dart';
+import '../metadata_builder.dart';
 import 'package:assorted_layout_widgets/assorted_layout_widgets.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:ndk/domain_layer/entities/relay.dart';
-import 'package:ndk/domain_layer/entities/relay_connectivity.dart';
+import 'package:ndk_core/data_layer/models/nip_01_event_model.dart';
+import 'package:ndk_core/domain_layer/entities/relay_connectivity.dart';
 import 'package:ndk/entities.dart';
 import 'package:flutter/material.dart';
 import 'package:get_time_ago/get_time_ago.dart';
-import 'package:ndk/shared/helpers/relay_helper.dart';
+import 'package:ndk_core/shared/helpers/relay_helper.dart';
 import 'package:provider/provider.dart';
 import 'package:yana/nostr/event_kind.dart';
 import 'package:yana/ui/name_component.dart';
@@ -16,12 +17,13 @@ import 'package:go_router/go_router.dart';
 import 'package:yana/utils/string_util.dart';
 
 import '../../main.dart';
-import '../../provider/metadata_provider.dart';
+import '../../provider/relay_info_cache.dart';
 import '../../utils/base.dart';
 import '../../utils/base_consts.dart';
 import '../../utils/hash_util.dart';
 import '../enum_selector_component.dart';
 import '../user_pic_component.dart';
+import 'package:yana/nostr/relay_connections.dart';
 
 class EventTopComponent extends StatefulWidget {
   Nip01Event event;
@@ -52,6 +54,13 @@ class _EventTopComponent extends State<EventTopComponent> {
 
   @override
   Widget build(BuildContext context) {
+    // rebuild when the icon of one of this event's relays arrives, not when
+    // any relay info arrives (that rebuilt every visible note)
+    context.select<RelayInfoCache, String>(
+      (cache) => [
+        for (var source in widget.event.sources) cache.peek(source)?.icon ?? '',
+      ].join('\n'),
+    );
     var themeData = Theme.of(context);
     var smallTextSize = themeData.textTheme.bodySmall!.fontSize;
 
@@ -62,7 +71,7 @@ class _EventTopComponent extends State<EventTopComponent> {
         if (tag[0] == "description" && widget.event.tags.length > 1) {
           var description = tag[1];
           var jsonMap = jsonDecode(description);
-          var sourceEvent = Nip01Event.fromJson(jsonMap);
+          var sourceEvent = Nip01EventModel.fromJson(jsonMap);
           if (StringUtil.isNotBlank(sourceEvent.pubKey)) {
             pubkey = sourceEvent.pubKey;
           }
@@ -71,12 +80,9 @@ class _EventTopComponent extends State<EventTopComponent> {
     }
     List<GestureDetector> relayIcons = [];
     widget.event.sources.forEach((source) {
-      RelayConnectivity? relayConnectivity =
-          ndk.relays.globalState.relays[source];
-      relayConnectivity ??=
-          ndk.relays.globalState.relays[cleanRelayUrl(source)];
+      RelayConnectivity? relayConnectivity = _connectivityFor(source);
       Container? relayIcon = relayConnectivity != null
-          ? getRelayIcon(relayConnectivity, 13)
+          ? getRelayIcon(relayConnectivity.url, 13)
           : null;
       if (relayIcon != null) {
         relayIcons.add(GestureDetector(
@@ -97,10 +103,9 @@ class _EventTopComponent extends State<EventTopComponent> {
       distance = 3;
     }
 
-    return FutureBuilder<Metadata?>(
-        future: metadataProvider.getMetadata(pubkey),
-        builder: (context, snapshot) {
-          var metadata = snapshot.data;
+    return MetadataBuilder(
+        pubkey: pubkey,
+        builder: (context, metadata) {
           var themeData = Theme.of(context);
 
           Widget? imageWidget = UserPicComponent(
@@ -195,36 +200,30 @@ class _EventTopComponent extends State<EventTopComponent> {
     );
   }
 
-  Container? getRelayIcon(RelayConnectivity relayConnectivity, double size) {
-    if (relayConnectivity != null) {
-      String? iconUrl;
-      if (relayConnectivity.url.startsWith("wss://relay.damus.io")) {
+  RelayConnectivity? _connectivityFor(String source) {
+    return RelayConnections.of(source) ??
+        RelayConnections.of(cleanRelayUrl(source) ?? source);
+  }
+
+  Container? getRelayIcon(String relayUrl, double size) {
+    {
+      String iconUrl;
+      if (relayUrl.startsWith("wss://relay.damus.io")) {
         iconUrl = "https://damus.io/img/logo.png";
-      } else if (relayConnectivity.url.startsWith("wss://relay.snort.social")) {
+      } else if (relayUrl.startsWith("wss://relay.snort.social")) {
         iconUrl = "https://snort.social/favicon.ico";
       } else {
-        iconUrl = relayConnectivity.relayInfo != null &&
-                StringUtil.isNotBlank(relayConnectivity.relayInfo!.icon)
-            ? relayConnectivity.relayInfo!.icon
-            : StringUtil.robohash(HashUtil.md5(relayConnectivity.url));
+        var relayInfo = relayInfoCache.get(relayUrl);
+        iconUrl = StringUtil.isNotBlank(relayInfo?.icon)
+            ? relayInfo!.icon!
+            : StringUtil.robohash(HashUtil.md5(relayUrl));
       }
       try {
         return Container(
-            // padding: const EdgeInsets.all(5),
-            clipBehavior: Clip.hardEdge,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: CachedNetworkImage(
-              imageUrl: iconUrl,
-              width: size,
-              height: size,
-              fit: BoxFit.cover,
-              placeholder: (context, url) => const CircularProgressIndicator(),
-              errorWidget: (context, url, error) => CachedNetworkImage(
-                  imageUrl: StringUtil.robohash(
-                      HashUtil.md5(relayConnectivity!.url))),
-              cacheManager: localCacheManager,
+            child: CircleNetworkImage(
+              url: iconUrl,
+              size: size,
+              color: const Color(0x00000000),
             ));
       } catch (e) {
         print(e);
@@ -235,7 +234,7 @@ class _EventTopComponent extends State<EventTopComponent> {
 
   loadRelayInfos() async {
     await Future.wait(widget.event.sources
-        .map((url) => ndk.relays.getRelayInfo(cleanRelayUrl(url)!)));
+        .map((url) => relayInfoCache.fetch(url)));
     // setState(() {});
   }
 
@@ -244,16 +243,13 @@ class _EventTopComponent extends State<EventTopComponent> {
       await loadRelayInfos();
 
       List<EnumObj>? relays = widget.event.sources.map((source) {
-        RelayConnectivity? relayConnectivity =
-            ndk.relays.globalState.relays[source];
-        relayConnectivity ??=
-            ndk.relays.globalState.relays[cleanRelayUrl(source)];
+        RelayConnectivity? relayConnectivity = _connectivityFor(source);
         return EnumObj(
           source,
           null,
           widget: Row(children: [
             relayConnectivity != null
-                ? getRelayIcon(relayConnectivity, 25)!
+                ? getRelayIcon(relayConnectivity.url, 25)!
                 : Container(),
             const SizedBox(
               width: 10,
@@ -265,8 +261,7 @@ class _EventTopComponent extends State<EventTopComponent> {
       EnumObj? resultEnumObj =
           await EnumSelectorComponent.show(context, relays!);
       if (resultEnumObj != null) {
-        context.push(RouterPath.RELAY_INFO,
-            extra: ndk.relays.globalState.relays[resultEnumObj.value]!.relay);
+        context.push(RouterPath.RELAY_INFO, extra: resultEnumObj.value);
       }
     }
   }
