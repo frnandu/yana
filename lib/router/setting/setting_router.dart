@@ -1253,7 +1253,7 @@ class _SettingRouter extends State<SettingRouter> with WhenStopFunction {
     settingProvider.gossipRelaysPerPubkey = result.value;
     relayUsage.coverage = result.value;
     // pick the relays of everybody anew, and move the feed to them
-    relayUsage.recalculate();
+    await relayUsage.recalculate(cacheManager);
     // subscribes from the newest post loaded, so nothing is lost
     followEventProvider?.startSubscriptions();
     EasyLoading.showToast("Reading each person from ${result.value} relays");

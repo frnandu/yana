@@ -1385,8 +1385,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/ndk"
-      ref: "feat/gossip-routing"
-      resolved-ref: "3b2b3990afa14136519aadedb02ba2386cbbea23"
+      ref: "feat/gossip-persisted-relays"
+      resolved-ref: "8b26704d98b7e1caa1331a3f915f72019a6e0257"
       url: "https://github.com/relaystr/ndk.git"
     source: git
     version: "0.11.0-dev.3"
@@ -1394,8 +1394,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/ndk_blossom"
-      ref: "feat/gossip-routing"
-      resolved-ref: "3b2b3990afa14136519aadedb02ba2386cbbea23"
+      ref: "feat/gossip-persisted-relays"
+      resolved-ref: "8b26704d98b7e1caa1331a3f915f72019a6e0257"
       url: "https://github.com/relaystr/ndk.git"
     source: git
     version: "0.1.0-dev.0"
@@ -1403,8 +1403,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/ndk_cashu"
-      ref: "feat/gossip-routing"
-      resolved-ref: "3b2b3990afa14136519aadedb02ba2386cbbea23"
+      ref: "feat/gossip-persisted-relays"
+      resolved-ref: "8b26704d98b7e1caa1331a3f915f72019a6e0257"
       url: "https://github.com/relaystr/ndk.git"
     source: git
     version: "0.1.0-dev.0"
@@ -1412,8 +1412,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/ndk_core"
-      ref: "feat/gossip-routing"
-      resolved-ref: "3b2b3990afa14136519aadedb02ba2386cbbea23"
+      ref: "feat/gossip-persisted-relays"
+      resolved-ref: "8b26704d98b7e1caa1331a3f915f72019a6e0257"
       url: "https://github.com/relaystr/ndk.git"
     source: git
     version: "0.1.0"
@@ -1421,8 +1421,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/ndk_flutter"
-      ref: "feat/gossip-routing"
-      resolved-ref: "3b2b3990afa14136519aadedb02ba2386cbbea23"
+      ref: "feat/gossip-persisted-relays"
+      resolved-ref: "8b26704d98b7e1caa1331a3f915f72019a6e0257"
       url: "https://github.com/relaystr/ndk.git"
     source: git
     version: "0.10.3-dev.3"
@@ -1430,8 +1430,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/objectbox"
-      ref: "feat/gossip-routing"
-      resolved-ref: "3b2b3990afa14136519aadedb02ba2386cbbea23"
+      ref: "feat/gossip-persisted-relays"
+      resolved-ref: "8b26704d98b7e1caa1331a3f915f72019a6e0257"
       url: "https://github.com/relaystr/ndk.git"
     source: git
     version: "0.3.1-dev.2"

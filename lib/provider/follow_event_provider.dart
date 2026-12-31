@@ -41,8 +41,7 @@ class FollowEventProvider extends ChangeNotifier
   Future<void> loadCachedFeed() async {
     if (contactListProvider == null) return;
     List<String> contactsForFeed = await contactListProvider!.contacts();
-    List<Nip01Event>? cachedEvents = await cacheManager.loadEvents(
-        pubKeys: contactsForFeed, kinds: queryEventKinds());
+    List<Nip01Event> cachedEvents = await _loadNewestCached(contactsForFeed);
     print("FOLLOW loaded ${cachedEvents.length} events from cache DB");
     onEvents(cachedEvents, saveToCache: false);
     // if (postsBox.newestEvent != null) {
@@ -53,6 +52,30 @@ class FollowEventProvider extends ChangeNotifier
     //   DateTime? a = DateTime.fromMillisecondsSinceEpoch(postsAndRepliesBox.newestEvent!.createdAt * 1000);
     //   print("   newest REPLY date is $a");
     // }
+  }
+
+  /// How many cached posts the feed starts with. Older ones are read from
+  /// the cache again when scrolling down, as the queries for older posts read
+  /// the cache first.
+  static const int _cachedFeedSize = 300;
+
+  /// The newest cached posts of [authors], at most [_cachedFeedSize].
+  ///
+  /// Asks for the last day first, then for longer: loading every cached post
+  /// takes seconds once the cache holds tens of thousands, and blocks the
+  /// start of the app while it runs.
+  Future<List<Nip01Event>> _loadNewestCached(List<String> authors) async {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    List<Nip01Event> events = [];
+    for (final days in const [1, 7, 30]) {
+      events = await cacheManager.loadEvents(
+          pubKeys: authors,
+          kinds: queryEventKinds(),
+          since: now - days * 24 * 60 * 60,
+          limit: _cachedFeedSize);
+      if (events.length >= _cachedFeedSize) break;
+    }
+    return events;
   }
 
   Future<void> startSubscriptions() async {

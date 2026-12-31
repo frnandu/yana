@@ -161,39 +161,39 @@ dependency_overrides:
 #      url: https://github.com/holzgeist/flutter_inappwebview
 #      path: flutter_inappwebview_android
 #      ref: d89b1d32638b49dfc58c4b7c84153be0c269d057
-  # NDK is consumed from relaystr/ndk branch feat/gossip-routing (request/broadcast pipelines + gossip).
+  # NDK is consumed from relaystr/ndk branch feat/gossip-persisted-relays (request/broadcast pipelines + gossip, picks persisted).
   # Keep all of them on the same ref; pubspec.lock pins the resolved commit.
   # For local NDK development, swap the git blocks for e.g.  ndk: { path: ../ndk/packages/ndk }
   ndk:
     git:
       url: https://github.com/relaystr/ndk.git
       path: packages/ndk
-      ref: feat/gossip-routing
+      ref: feat/gossip-persisted-relays
   ndk_core:
     git:
       url: https://github.com/relaystr/ndk.git
       path: packages/ndk_core
-      ref: feat/gossip-routing
+      ref: feat/gossip-persisted-relays
   ndk_flutter:
     git:
       url: https://github.com/relaystr/ndk.git
       path: packages/ndk_flutter
-      ref: feat/gossip-routing
+      ref: feat/gossip-persisted-relays
   ndk_objectbox:
     git:
       url: https://github.com/relaystr/ndk.git
       path: packages/objectbox
-      ref: feat/gossip-routing
+      ref: feat/gossip-persisted-relays
   ndk_cashu:  # split out of ndk on this branch, not on pub.dev yet
     git:
       url: https://github.com/relaystr/ndk.git
       path: packages/ndk_cashu
-      ref: feat/gossip-routing
+      ref: feat/gossip-persisted-relays
   ndk_blossom:  # split out of ndk on this branch, not on pub.dev yet
     git:
       url: https://github.com/relaystr/ndk.git
       path: packages/ndk_blossom
-      ref: feat/gossip-routing
+      ref: feat/gossip-persisted-relays
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

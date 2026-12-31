@@ -89,6 +89,43 @@ class MetadataProvider extends ChangeNotifier with LaterFunction {
         .whenComplete(() => _pendingLoads.remove(pubKey));
   }
 
+  /// Reads the cached metadata of [pubKeys] in one query, for those not in
+  /// memory yet; those not cached are fetched from relays later.
+  ///
+  /// One lookup per pubkey costs a query each, on the UI isolate: for a
+  /// contact list of hundreds, seconds that delay everything else at start.
+  Future<void> preload(Iterable<String> pubKeys) async {
+    final missing = pubKeys
+        .where((pubKey) =>
+            !_memCache.containsKey(pubKey) &&
+            !_pendingLoads.containsKey(pubKey))
+        .toSet();
+    if (missing.isEmpty) return;
+    final events = await cacheManager
+        .loadEvents(pubKeys: missing.toList(), kinds: [Metadata.kKind]);
+    final now = Nip01Event.secondsSinceEpoch();
+    final newest = <String, Nip01Event>{};
+    for (final event in events) {
+      final known = newest[event.pubKey];
+      if (known == null || event.createdAt > known.createdAt) {
+        newest[event.pubKey] = event;
+      }
+    }
+    for (final event in newest.values) {
+      if (_memCache.containsKey(event.pubKey)) continue;
+      _putCache(Metadata.fromEvent(event)..refreshedTimestamp = now);
+    }
+    final notCached =
+        missing.where((pubKey) => !newest.containsKey(pubKey)).toList();
+    for (final pubKey in notCached) {
+      if (!_needUpdateMetadatas.contains(pubKey)) {
+        _needUpdateMetadatas.add(pubKey);
+      }
+    }
+    if (notCached.isNotEmpty) later(_laterCallback, null);
+    if (newest.isNotEmpty) _scheduleNotify();
+  }
+
   Future<Metadata?> _loadMetadata(String pubKey) async {
     var metadata = await cacheManager.loadMetadata(pubKey);
     if (metadata != null) {

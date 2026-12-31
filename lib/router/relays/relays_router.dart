@@ -242,57 +242,70 @@ class _RelaysRouter extends CustState<RelaysRouter> with WhenStopFunction {
     ];
   }
 
-  /// The relays connected now and the ones gossip reads people from, with how
-  /// many people each is used for.
+  /// The relays the feed reads the people followed from, then the other relays
+  /// in use, each with how many people it is used for.
   List<Widget> _usedRelays(BuildContext context) {
-    var themeData = Theme.of(context);
-    final used = relayProvider.usedRelays();
-    final connected = used.where((e) => RelayConnections.isConnected(e.key));
+    final feed = relayProvider.feedRelays();
+    final other = relayProvider.otherRelays();
     return [
       _sectionTitle(
           context,
-          // connected/in use, as in the menu
-          "Relays in use ${connected.length}/${used.length}",
-          "Picked by the outbox model to read the people you follow and "
-              "everyone else you look at"),
-      for (final MapEntry(key: url, value: pubkeys) in used)
-        RelaysItemComponent(
-          url: url,
-          relay: RelayConnections.of(url),
-          showConnection: true,
-          showStats: true,
-          trailing: pubkeys.isEmpty
-              ? null
-              : GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    context.push(RouterPath.FOLLOWED,
-                        extra: FollowedRouterArgs(
-                            pubkeys: pubkeys.toList(),
-                            title:
-                                "${pubkeys.length} ${pubkeys.length == 1 ? "person" : "people"} on ${url.replaceAll("wss://", "")}"));
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: Base.BASE_PADDING_HALF, vertical: 4),
-                    margin: const EdgeInsets.only(right: Base.BASE_PADDING_HALF),
-                    decoration: BoxDecoration(
-                      color: themeData.colorScheme.primary.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.people_outline,
-                          size: 16, color: themeData.colorScheme.primary),
-                      const SizedBox(width: 4),
-                      Text("${pubkeys.length}",
-                          style: TextStyle(
-                              color: themeData.colorScheme.primary,
-                              fontWeight: FontWeight.bold)),
-                    ]),
-                  ),
-                ),
-        ),
+          "Feed (saved) ${_connectedOf(feed)}/${feed.length}",
+          "Picked by the outbox model to read the people you follow. Saved, "
+              "and used again after a restart"),
+      for (final MapEntry(key: url, value: pubkeys) in feed)
+        _usedRelay(context, url, pubkeys),
+      _sectionTitle(
+          context,
+          "Other requests this session ${_connectedOf(other)}/${other.length}",
+          "Profiles, threads, reactions and other relays connected since the "
+              "app started. Not saved"),
+      for (final MapEntry(key: url, value: pubkeys) in other)
+        _usedRelay(context, url, pubkeys),
     ];
+  }
+
+  int _connectedOf(List<MapEntry<String, Set<String>>> relays) =>
+      relays.where((e) => RelayConnections.isConnected(e.key)).length;
+
+  Widget _usedRelay(BuildContext context, String url, Set<String> pubkeys) {
+    var themeData = Theme.of(context);
+    return RelaysItemComponent(
+      url: url,
+      relay: RelayConnections.of(url),
+      showConnection: true,
+      showStats: true,
+      trailing: pubkeys.isEmpty
+          ? null
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                context.push(RouterPath.FOLLOWED,
+                    extra: FollowedRouterArgs(
+                        pubkeys: pubkeys.toList(),
+                        title:
+                            "${pubkeys.length} ${pubkeys.length == 1 ? "person" : "people"} on ${url.replaceAll("wss://", "")}"));
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: Base.BASE_PADDING_HALF, vertical: 4),
+                margin: const EdgeInsets.only(right: Base.BASE_PADDING_HALF),
+                decoration: BoxDecoration(
+                  color: themeData.colorScheme.primary.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.people_outline,
+                      size: 16, color: themeData.colorScheme.primary),
+                  const SizedBox(width: 4),
+                  Text("${pubkeys.length}",
+                      style: TextStyle(
+                          color: themeData.colorScheme.primary,
+                          fontWeight: FontWeight.bold)),
+                ]),
+              ),
+            ),
+    );
   }
 
   void onEditingComplete() async {

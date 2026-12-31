@@ -50,23 +50,42 @@ class RelayProvider extends ChangeNotifier {
     return "$connected/${used.length}";
   }
 
-  /// The relays in use now: the connected ones, and the ones gossip reads
-  /// people from. Each with the people it is used for, most used first.
-  List<MapEntry<String, Set<String>>> usedRelays() {
+  /// The relays in use now: [feedRelays] and [otherRelays] together.
+  List<MapEntry<String, Set<String>>> usedRelays() =>
+      [...feedRelays(), ...otherRelays()];
+
+  /// The relays the feed reads the people followed from, each with those it
+  /// reads from it, most used first. They are the picks NDK saves.
+  List<MapEntry<String, Set<String>>> feedRelays() {
     _watch();
-    final byRelay = relayUsage.pubkeysByRelay();
+    return _sorted(relayUsage.pubkeysByRelay(feed: true));
+  }
+
+  /// The relays in use that the feed does not use: those of other requests
+  /// since the app started, with the people they were used for, and the other
+  /// relays connected now.
+  List<MapEntry<String, Set<String>>> otherRelays() {
+    _watch();
+    final feed = relayUsage.pubkeysByRelay(feed: true).keys.toSet();
+    final byRelay = relayUsage.pubkeysByRelay(feed: false)
+      ..removeWhere((url, _) => feed.contains(url));
     for (final url in RelayConnections.connectedUrls) {
-      byRelay.putIfAbsent(cleanRelayUrl(url) ?? url, () => {});
+      final cleaned = cleanRelayUrl(url) ?? url;
+      if (!feed.contains(cleaned)) byRelay.putIfAbsent(cleaned, () => {});
     }
-    return byRelay.entries.toList()
-      ..sort((a, b) {
+    return _sorted(byRelay);
+  }
+
+  List<MapEntry<String, Set<String>>> _sorted(
+          Map<String, Set<String>> byRelay) =>
+      byRelay.entries.toList()
+        ..sort((a, b) {
         final byCount = b.value.length.compareTo(a.value.length);
         if (byCount != 0) return byCount;
         final connected = (RelayConnections.isConnected(b.key) ? 1 : 0)
             .compareTo(RelayConnections.isConnected(a.key) ? 1 : 0);
         return connected != 0 ? connected : a.key.compareTo(b.key);
       });
-  }
 
   int? getFeedRelayState(String url) {
     String? cleanedUrl = cleanRelayUrl(url);

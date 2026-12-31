@@ -182,9 +182,12 @@ final eventVerifier = NdkEventVerifier();
 /// the inboxes of those they are meant for. Relay lists come from the NDK
 /// cache; missing ones are looked up on the discovery relays.
 ///
-/// The precomputed strategy keeps the relays it picked for each person (for an
-/// hour, or until one fails), so the feed and other repeated requests for the
-/// same people share connections instead of being routed anew each time.
+/// The precomputed strategy keeps the relays it picked for each person (for a
+/// day, or until one fails), so the feed and other repeated requests for the
+/// same people share connections instead of being routed anew each time. It
+/// saves the picks in the cache and starts with them after a restart, so the
+/// feed connects at once instead of first picking relays again; cached relay
+/// lists are used right away and newer ones are looked up in the background.
 // ignore: experimental_member_use
 final gossip = Gossip(
   discoveryRelays: DEFAULT_BOOTSTRAP_RELAYS,
@@ -545,15 +548,14 @@ Future<void> initRelays({bool newKey = false}) async {
       ? await ndk.follows.getContactList(loggedUserSigner!.getPublicKey())
       : null;
   if (contactList != null) {
-    for (var element in contactList.contacts) {
-      metadataProvider.getMetadata(element);
-    }
-
     print("Loaded ${contactList.contacts.length} contacts...");
   }
   // await EasyLoading.dismiss();
 
   followEventProvider?.startSubscriptions();
+  if (contactList != null) {
+    metadataProvider.preload(contactList.contacts);
+  }
   if (AppFeatures.enableNotifications && notificationsProvider != null) {
     notificationsProvider?.loadCached().then(
       (value) {
